@@ -12,3 +12,22 @@ This is an experimental shell. Use a disposable Windows x64 VM or a spare test s
 8. Measure idle resource usage separately from busy UI workloads following [the measurement guide](docs/PERFORMANCE-MEASUREMENT.md). A working-set sum is not unique physical RAM.
 
 Current boundaries: physical Windows integration is partially tested; no permanent logon shell is installed. Do not use as an unattended replacement or at sign-in. See [shell readiness](docs/SHELL-READINESS.md) and [production gate](docs/PRODUCTION-GATE.md).
+
+## CP154–160 staging acceptance (physical machine)
+
+Use the latest CI-green staging package, not a build whose CI is still running. Test on an idle session; use disposable files for all operations. The order below is intentional.
+
+| Check | Expected result |
+| --- | --- |
+| Start ordinary staging, then maximize two different apps | Top bar is visible at the screen edge; maximized app captions remain below it without a manual hide/show workaround. |
+| Genuine fullscreen (browser and another app); exit fullscreen; press Win+F11 on the desktop | The bar hides only for genuine fullscreen or an allowed manual hide inside an app, reappears afterward, and does not strand the desktop without a bar. |
+| Rapid Alt+Tab; app with an owned file/consent dialog; Dwindle | The selected app/dialog receives focus, no unexpected layout changes while a dialog is active, then tiling resumes. |
+| Open Check-Screen-Share.html locally and choose a non-sensitive test window | The real browser picker is visible; capture stops immediately and sends nothing. A successful local run is not proof of Google Meet behavior. |
+| Verified three-finger experiment only: swipe down twice; then Win+D | First swipe shows desktop; another downward swipe never restores windows. Win+D restores windows the shell minimized. Swipe up opens actual app overview. Four-finger takeover remains disabled, and native virtual desktops require Explorer. |
+| Same-build Restart Staging Shell.cmd, with harmless apps open | The same app processes stay open, brief shell gap only; new bar/desktop are ready. A failed handoff must recover Windows. Only then use Staging-Incoming for a later version. |
+| Optional separate experimental tray base (ordinary user) | A known app registers an actual icon; click/right-click and app exit/restart behave as supported. Record app name and behavior. No elevated apps, no claim of all legacy callbacks. |
+| Files, disposable folder explicitly opted into edit | Copy SHA-256; preview and apply a batch rename; an existing destination must never be overwritten. Right drag to a child folder: cancel leaves items unchanged, then try Copy and Move. |
+| Search, optional WSL/OneDrive | Search exclusion rules take effect after rebuild. Configured provider entries appear; clicking is read-only. No automatic provider startup or sync by WinGo. |
+| Return to Windows | Original Explorer/work area restored; no pending recovery backup; verify Check WinGo settings.cmd. |
+
+For a failure, record build checkpoint, exact action, observed result, and whether it reproduces after an idle wait. Avoid sending document contents or personal application titles. For performance use the [measurement guide](docs/PERFORMANCE-MEASUREMENT.md), measuring idle and representative workloads separately. Current staging is not a production login shell.
