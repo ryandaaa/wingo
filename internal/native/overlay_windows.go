@@ -99,7 +99,15 @@ func RunBrutalGuardedAll(dark bool) error { return runOverlayMode(0, dark, true,
 func RunBrutalWithGestures(index int, dark, registryGuarded bool) error {
 	return runOverlayMode(index, dark, true, false, registryGuarded, true)
 }
-func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bool) (result error) {
+func RunStaging(dark, gestures bool) error {
+	return runOverlayMode(0, dark, true, false, true, gestures, true)
+}
+func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bool, stagingOpt ...bool) (result error) {
+	staging := len(stagingOpt) == 1 && stagingOpt[0]
+	if staging && (!brutal || all || !registryGuarded || index != 0) {
+		return errors.New("Staging requires single-display guarded temporary shell")
+	}
+
 	if brutal && pDPIAwareness.Find() == nil {
 		pDPIAwareness.Call(^uintptr(3))
 	}
@@ -124,7 +132,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			return e
 		}
 	}
-	if brutal && !askBrutalConsent(registryGuarded, gestureOpt, all) {
+	if brutal && !askBrutalConsent(registryGuarded, gestureOpt, all, staging) {
 		return nil
 	}
 	sessionLock, err := overlayMutex("ShellSession", "current-session")
@@ -190,6 +198,20 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	exe, err := os.Executable()
 	if err != nil {
 		return err
+	}
+	var stage *stagingSupervisor
+	activeExe := exe
+	stageHash := ""
+	if staging {
+		stage, err = newStagingSupervisor(exe, stopName, pid, self.Started, shellPID, shellID.Started)
+		if err != nil {
+			return err
+		}
+		defer stage.close()
+		stageHash, err = stageFileHash(exe)
+		if err != nil {
+			return err
+		}
 	}
 	var armName, transitionName, topBarHiddenName string
 	var arm, transitionDone, topBarHidden windows.Handle
@@ -345,25 +367,38 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 				args = append(args, "-brutal-touchpad-ready", gestureReadyName)
 			}
 		}
+		if stage != nil {
+			args = append(args, "-staging-session", stage.Session.Dir, "-staging-generation-stop", stage.GenName)
+			if stage.Generation > 1 {
+				args = append(args, "-staging-replacement", "-staging-sha", stageHash)
+			}
+		}
 		if dark {
 			args = append(args, "-dark")
 		}
-		cmd := exec.Command(exe, args...)
+		cmd := exec.Command(activeExe, args...)
 		if err = cmd.Start(); err != nil {
 			return err
 		}
-		go func() { exits <- cmd.Wait() }()
+		channel := exits
+		go func() { channel <- cmd.Wait() }()
 		if brutal {
 			childPID := uint32(cmd.Process.Pid)
 			id := processWindowIdentity(childPID)
 			role := model.ShellSurfaceRole(mode == "-dock", slot, len(targets))
 			ref := model.SurfaceProcessRef{Role: role, PID: childPID, Started: id.Started}
-			handle, e := openShellSurface(ref, pid, self.Started)
+			handle, e := openShellSurfacePath(ref, pid, self.Started, activeExe)
 			if e != nil {
 				return e
 			}
 			surfaceRefs = append(surfaceRefs, ref)
 			surfaceHandles = append(surfaceHandles, handle)
+			if stage != nil && stage.Generation > 1 {
+				// Announce every newly verified child before waiting on its GUI.
+				if e = stageWrite(filepath.Join(stage.Session.Dir, "booting.json"), surfaceRefs); e != nil {
+					return e
+				}
+			}
 		}
 		until := time.Now().Add(20 * time.Second)
 		for time.Now().Before(until) {
@@ -423,6 +458,9 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	}
 	if gestureOpt {
 		watchArgs = append(watchArgs, "-brutal-touchpad-ready", gestureReadyName)
+	}
+	if stage != nil {
+		watchArgs = append(watchArgs, "-staging-session", stage.Session.Dir)
 	}
 	watcher := exec.Command(exe, watchArgs...)
 	var watchDiagnostic bytes.Buffer
@@ -599,17 +637,152 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			return e
 		}
 	}
-	select {
-	case e := <-exits:
-		return e
-	case e := <-watchDone:
-		watchConsumed = true
-		return e
+	if stage == nil {
+		select {
+		case e := <-exits:
+			return e
+		case e := <-watchDone:
+			watchConsumed = true
+			return e
+		}
 	}
-
+	if err = stage.active(stageHash); err != nil {
+		return err
+	}
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case e := <-exits:
+			return e
+		case e := <-watchDone:
+			watchConsumed = true
+			return e
+		case <-ticker.C:
+			if eventIsSet(stopEvent) {
+				return nil
+			}
+			request, pending, e := stage.request()
+			if e != nil {
+				go ReportStartupError(e)
+				continue
+			}
+			if !pending {
+				continue
+			}
+			candidate, e := stage.Session.candidate(request.SHA256)
+			if e == nil {
+				e = stageProbe(candidate)
+			}
+			if e != nil {
+				go ReportStartupError(e)
+				continue
+			}
+			if eventIsSet(topBarHidden) {
+				go ReportStartupError(errors.New("Reveal the top bar with Win+F11 before staging update"))
+				continue
+			}
+			if !allShellSurfacesAlive(surfaceHandles) || !stockShellAbsent() || !sameBrutalDisplays(brutalDisplays) {
+				return errors.New("Staging safety preflight failed")
+			}
+			// Only the stable watcher can approve an expected old-surface exit.
+			request.Phase = "prepare"
+			if e = stageWrite(filepath.Join(stage.Session.Dir, "status.json"), model.StagingMessage{Generation: stage.Generation, Phase: "updating", SHA256: stageHash}); e != nil {
+				return e
+			}
+			if e = stage.writePhase(request); e != nil {
+				return e
+			}
+			until := time.Now().Add(3 * time.Second)
+			for !stage.ack(request.Generation, request.SHA256, "prepared") {
+				if eventIsSet(stopEvent) || time.Now().After(until) {
+					return errors.New("Staging watchdog did not acknowledge the handoff")
+				}
+				select {
+				case e := <-watchDone:
+					watchConsumed = true
+					return e
+				case <-exits:
+					return errors.New("Old staging surface exited before acknowledgment")
+				case <-time.After(50 * time.Millisecond):
+				}
+			}
+			// The global stop event remains untouched. Only the current
+			// generation's surfaces are asked to close; utility apps stay open.
+			if e = windows.SetEvent(stage.GenStop); e != nil {
+				return e
+			}
+			if e = waitShellSurfacesGone(surfaceHandles, 3500); e != nil {
+				return e
+			}
+			for _, h := range surfaceHandles {
+				windows.CloseHandle(h)
+			}
+			surfaceHandles = nil
+			surfaceRefs = nil
+			if e = stage.nextStop(); e != nil {
+				return e
+			}
+			stage.Generation = request.Generation
+			stageHash = request.SHA256
+			activeExe = candidate
+			exits = make(chan error, 2*len(targets))
+			for _, h := range runReadyHandles {
+				if e = windows.ResetEvent(h); e != nil {
+					return e
+				}
+			}
+			_ = os.Remove(filepath.Join(stage.Session.Dir, "booting.json"))
+			for slot, target := range targets {
+				if e = launch("-dock", target, slot); e != nil {
+					return e
+				}
+			}
+			for slot, target := range targets {
+				if e = launch("-overlay-desktop", target, slot); e != nil {
+					return e
+				}
+			}
+			deadline := time.Now().Add(6 * time.Second)
+			for _, ready := range runReadyHandles {
+				if e = waitForReady(ready, time.Until(deadline)); e != nil {
+					return e
+				}
+			}
+			if !allShellSurfacesAlive(surfaceHandles) || !stockShellAbsent() {
+				return errors.New("Replacement staging surfaces not ready")
+			}
+			encoded, e := model.EncodeShellSurfaces(surfaceRefs)
+			if e != nil {
+				return e
+			}
+			request.Phase = "launched"
+			request.Surfaces = encoded
+			if e = stage.writePhase(request); e != nil {
+				return e
+			}
+			until = time.Now().Add(3 * time.Second)
+			for !stage.ack(request.Generation, request.SHA256, "committed") {
+				if eventIsSet(stopEvent) || time.Now().After(until) {
+					return errors.New("Staging watchdog did not commit new surfaces")
+				}
+				select {
+				case e := <-watchDone:
+					watchConsumed = true
+					return e
+				case <-exits:
+					return errors.New("Replacement staging surface exited")
+				case <-time.After(50 * time.Millisecond):
+				}
+			}
+			if e = stage.active(stageHash); e != nil {
+				return e
+			}
+		}
+	}
 }
 
-type overlayChildGuard struct{ parent, stop, ready windows.Handle }
+type overlayChildGuard struct{ parent, stop, ready, generation windows.Handle }
 
 func openOverlayChildGuard(s *model.State) (overlayChildGuard, error) {
 	if s.OverlayParent == 0 {
@@ -655,7 +828,38 @@ func openOverlayChildGuard(s *model.State) (overlayChildGuard, error) {
 		return overlayChildGuard{}, err
 	}
 	exe, err := os.Executable()
-	if err != nil || identity != s.OverlayStarted || !strings.EqualFold(filepath.Clean(exe), filepath.Clean(windows.UTF16ToString(buf[:n]))) {
+	expected := exe
+	var gen windows.Handle
+	if s.StagingSession != "" {
+		st, e := readStagingSession(s.StagingSession)
+		if e != nil || st.Parent != s.OverlayParent || st.Started != s.OverlayStarted || st.Stop != s.OverlayStop || !validOverlayEvent(s.StagingGenerationStop) || s.StagingGenerationStop == s.OverlayStop {
+			return overlayChildGuard{}, errors.New("staging child session mismatch")
+		}
+		expected = st.BaseExe
+		if s.StagingReplacement {
+			candidate, e := st.candidate(s.StagingSHA)
+			if e != nil || !stageSamePath(candidate, exe) || !brutalArmed(s) || !stockShellAbsent() {
+				return overlayChildGuard{}, errors.New("staging replacement identity not ready")
+			}
+		} else if !stageSamePath(exe, expected) {
+			return overlayChildGuard{}, errors.New("initial staging child path mismatch")
+		}
+		for _, name := range []string{s.OverlayReady, s.OverlayStop, s.OverlayArm, s.OverlayBeat, s.OverlayRunReady, s.OverlayTopBarHidden, s.OverlayTouchpadReady} {
+			if s.StagingGenerationStop == name {
+				return overlayChildGuard{}, errors.New("staging generation event aliases recovery")
+			}
+		}
+		gen, e = openBrutalEvent(s.StagingGenerationStop, windows.SYNCHRONIZE)
+		if e != nil {
+			return overlayChildGuard{}, e
+		}
+		defer func() {
+			if closeOnError && gen != 0 {
+				windows.CloseHandle(gen)
+			}
+		}()
+	}
+	if err != nil || identity != s.OverlayStarted || !strings.EqualFold(filepath.Clean(expected), filepath.Clean(windows.UTF16ToString(buf[:n]))) {
 		return overlayChildGuard{}, errors.New("Overlay supervisor identity changed")
 	}
 	if status, e := windows.WaitForSingleObject(h, 0); e != nil || status != 0x102 {
@@ -673,7 +877,7 @@ func openOverlayChildGuard(s *model.State) (overlayChildGuard, error) {
 		return overlayChildGuard{}, err
 	}
 	closeOnError = false
-	return overlayChildGuard{parent: h, ready: ready, stop: stop}, nil
+	return overlayChildGuard{parent: h, ready: ready, stop: stop, generation: gen}, nil
 }
 func (g overlayChildGuard) arm(hwnd uintptr) {
 	if g.parent == 0 {
@@ -681,7 +885,14 @@ func (g overlayChildGuard) arm(hwnd uintptr) {
 	}
 	// Closing these handles is deferred until the wait itself completes.
 	go func() {
-		_, _ = windows.WaitForMultipleObjects([]windows.Handle{g.parent, g.stop}, false, windows.INFINITE)
+		wait := []windows.Handle{g.parent, g.stop}
+		if g.generation != 0 {
+			wait = append(wait, g.generation)
+		}
+		_, _ = windows.WaitForMultipleObjects(wait, false, windows.INFINITE)
+		if g.generation != 0 {
+			windows.CloseHandle(g.generation)
+		}
 		windows.CloseHandle(g.parent)
 		windows.CloseHandle(g.stop)
 		pPostMessage.Call(hwnd, 0x0010, 0, 0)

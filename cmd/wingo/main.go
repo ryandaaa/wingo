@@ -29,6 +29,14 @@ func main() {
 	brutal := flag.Bool("brutal", false, "experimental temporary Explorer stop; requires explicit native confirmation and recovery watchdog")
 	brutalAll := flag.Bool("brutal-all-guarded", false, "experimental separately confirmed all-display temporary shell (2-4 displays, no gestures)")
 	brutalGuarded := flag.Bool("brutal-guarded", false, "experimental WinRust-style temporary AutoRestartShell lease with UAC and durable restore")
+	stagingGuarded := flag.Bool("staging-guarded", false, "experimental single-display, side-by-side updatable temporary shell")
+	stagingApply := flag.Bool("staging-apply", false, "explicitly apply checked hotfix from Staging-Incoming")
+	stagingRestart := flag.Bool("staging-restart", false, "explicitly restart the same staging build to test handoff")
+	stagingProbe := flag.Bool("staging-probe", false, "internal staging protocol compatibility probe")
+	stagingSession := flag.String("staging-session", "", "internal staging session directory")
+	stagingGenStop := flag.String("staging-generation-stop", "", "internal generation stop event")
+	stagingReplacement := flag.Bool("staging-replacement", false, "internal replacement surface")
+	stagingSHA := flag.String("staging-sha", "", "internal exact replacement SHA256")
 	gestures := flag.Bool("gestures", false, "optional verified temporary three-finger gesture takeover")
 	touchpadPreflight := flag.Bool("touchpad-preflight", false, "internal bounded read-only physical preflight")
 	brutalTouchpadReady := flag.String("brutal-touchpad-ready", "", "internal gesture lease readiness event")
@@ -79,6 +87,38 @@ func main() {
 	disk := flag.Bool("disk", false, "open independent read-only Disk usage")
 	sandbox := flag.Bool("sandbox", false, "use temporary sample files instead of the real home folder")
 	flag.Parse()
+	if *stagingProbe {
+		if len(os.Args) != 2 {
+			os.Exit(2)
+		}
+		fmt.Printf("WINGO_STAGING_PROTOCOL=%d\n", model.StagingProtocol)
+		return
+	}
+	if *stagingApply || *stagingRestart {
+		if len(os.Args) != 2 {
+			os.Exit(2)
+		}
+		if e := native.ApplyStagingUpdate(*stagingRestart); e != nil {
+			fmt.Fprintln(os.Stderr, e)
+			native.ReportStartupError(e)
+			os.Exit(1)
+		}
+		return
+	}
+	if *stagingSession != "" {
+		if !*brutalWatch && !(*overlayBrutal && (*dock || *desktop) && !*monitorMulti && *stagingGenStop != "") {
+			os.Exit(2)
+		}
+		if *brutalWatch && (*stagingGenStop != "" || *stagingReplacement || *stagingSHA != "") {
+			os.Exit(2)
+		}
+	} else if *stagingGenStop != "" || *stagingReplacement || *stagingSHA != "" {
+		os.Exit(2)
+	}
+	if *stagingReplacement != (*stagingSHA != "") {
+		os.Exit(2)
+	}
+
 	if *checkDisplayTopology {
 		if len(os.Args) != 2 || os.Args[1] != "-check-display-topology" {
 			os.Exit(2)
@@ -99,7 +139,7 @@ func main() {
 		}
 		return
 	}
-	if *gestures && !(*brutal || *brutalGuarded) {
+	if *gestures && !(*brutal || *brutalGuarded || *stagingGuarded) {
 		os.Exit(2)
 	}
 	if *brutalTouchpadReady != "" && !(*brutalWatch || (*overlayBrutal && *dock && !*monitorMulti)) {
@@ -183,7 +223,7 @@ func main() {
 		return
 	}
 	count := 0
-	for _, v := range []bool{*files, *studio, *dock, *overlay, *overlayAll, *brutal, *brutalGuarded, *brutalAll, *brutalWatch, *desktop, *tasks, *devices, *events, *registryViewer, *disk, *clipboard, *capture, *calc, *photos || *photo != "", *notes || *note != "", *archives || *archive != ""} {
+	for _, v := range []bool{*files, *studio, *dock, *overlay, *overlayAll, *brutal, *brutalGuarded, *brutalAll, *stagingGuarded, *brutalWatch, *desktop, *tasks, *devices, *events, *registryViewer, *disk, *clipboard, *capture, *calc, *photos || *photo != "", *notes || *note != "", *archives || *archive != ""} {
 		if v {
 			count++
 		}
@@ -203,7 +243,7 @@ func main() {
 		if *brutalSurfaces == "" || len(*brutalWorkArea) != 64 || *brutalTopBarHidden == "" || *monitorMulti || *monitorPrimary || *windowMonitor != "" || *monitorDevice == "" || count != 1 || *parent == 0 || *parent > uint(^uint32(0)) || *started == 0 || *ready == "" || *stop == "" || *brutalArm == "" || *brutalBeat == "" || *brutalTransition == "" || *brutalShellPID == 0 || *brutalShellPID > uint(^uint32(0)) || *brutalShellStarted == 0 || *browse != "" || *sandbox || *overlayBrutal || *brutalRunReady != "" {
 			os.Exit(2)
 		}
-		if err := native.RunBrutalWatch(uint32(*parent), *started, *ready, *stop, *brutalArm, *brutalBeat, *brutalTransition, uint32(*brutalShellPID), *brutalShellStarted, *monitorDevice, *brutalTopBarHidden, *brutalTouchpadReady, *brutalSurfaces, *brutalWorkArea); err != nil {
+		if err := native.RunBrutalWatch(uint32(*parent), *started, *ready, *stop, *brutalArm, *brutalBeat, *brutalTransition, uint32(*brutalShellPID), *brutalShellStarted, *monitorDevice, *brutalTopBarHidden, *brutalTouchpadReady, *brutalSurfaces, *brutalWorkArea, *stagingSession); err != nil {
 			// The supervisor captures the recovery worker's diagnostic. A
 			// second blocking message box would delay the parent's recovery.
 			fmt.Fprintln(os.Stderr, err)
@@ -211,7 +251,7 @@ func main() {
 		}
 		return
 	}
-	if *overlay || *overlayAll || *brutal || *brutalGuarded || *brutalAll {
+	if *overlay || *overlayAll || *brutal || *brutalGuarded || *brutalAll || *stagingGuarded {
 		if *brutalTopBarHidden != "" || *monitorMulti || *monitorPrimary || *windowMonitor != "" || *monitorDevice != "" || *overlayBrutal || *brutalArm != "" || *brutalBeat != "" || *brutalTransition != "" || *brutalRunReady != "" || *brutalShellPID != 0 || *brutalShellStarted != 0 {
 			os.Exit(2)
 		}
@@ -220,7 +260,12 @@ func main() {
 			os.Exit(2)
 		}
 		var err error
-		if *brutalAll {
+		if *stagingGuarded {
+			if *monitor != 0 || *stagingSession != "" {
+				os.Exit(2)
+			}
+			err = native.RunStaging(*dark, *gestures)
+		} else if *brutalAll {
 			if *monitor != 0 {
 				os.Exit(2)
 			}
@@ -299,6 +344,10 @@ func main() {
 		s.Explorer.Jump(root)
 	}
 	s.Dark = *dark
+	s.StagingSession = *stagingSession
+	s.StagingGenerationStop = *stagingGenStop
+	s.StagingReplacement = *stagingReplacement
+	s.StagingSHA = *stagingSHA
 	s.OverlayParent = uint32(*parent)
 	s.OverlayMonitorDevice = *monitorDevice
 	s.OverlayMulti = *monitorMulti

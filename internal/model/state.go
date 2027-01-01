@@ -122,6 +122,8 @@ type State struct {
 	OverlayMonitorDevice                                                                                      string
 	OverlayMulti, OverlayPrimary                                                                              bool
 	WindowMonitorDevice                                                                                       string
+	StagingSession, StagingGenerationStop, StagingSHA                                                         string
+	StagingReplacement                                                                                        bool
 	OverlayParent                                                                                             uint32
 	OverlayStarted                                                                                            uint64
 	OverlayReady, OverlayStop                                                                                 string

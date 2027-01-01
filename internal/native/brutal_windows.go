@@ -45,7 +45,7 @@ func stockExplorerPath() (string, error) {
 	return filepath.Join(root, "explorer.exe"), nil
 }
 
-func askBrutalConsent(registryGuarded, gestureOpt, multi bool) bool {
+func askBrutalConsent(registryGuarded, gestureOpt, multi bool, stagingOpt ...bool) bool {
 	title, _ := windows.UTF16PtrFromString("WinGo Bloom — temporary shell")
 	text := "Temporarily stop the Windows Explorer desktop and taskbar?\r\n\r\nFinish or cancel any Explorer file transfers and close its folder windows first. WinGo will not change the logon shell, registry or startup settings. Other apps stay open. WinGo reserves the thin top bar area for this session; recovery restores the original work area.\r\n\r\nReturn with Win+R and explorer.exe, Ctrl+Alt+R, or Ctrl+Alt+Shift+F12. If WinGo fails, Ctrl+Shift+Esc > Run new task > explorer.exe. An independent recovery process watches WinGo. If Windows restarts Explorer automatically, WinGo returns to safe mode.\r\n\r\nThis experimental mode has not been tested on your machine. Continue?"
 	if registryGuarded {
@@ -58,6 +58,9 @@ func askBrutalConsent(registryGuarded, gestureOpt, multi bool) bool {
 	}
 	if multi {
 		text = "EXPERIMENTAL ALL-DISPLAY MODE: all active displays must be covered by WinGo. Any missing surface, heartbeat, work-area verification or display change returns the entire session to Windows. Three/four-finger takeover remains disabled. Use a spare machine or disposable account; physical multi-display behavior is not yet verified.\r\n\r\n" + text
+	}
+	if len(stagingOpt) == 1 && stagingOpt[0] {
+		text = "EXPERIMENTAL STAGING: the supervisor and recovery watcher remain pinned. Only deliberate checked side-by-side updates replace the dock and desktop. A failed or timed-out handoff returns to Windows. No permanent sign-in shell is installed.\r\n\r\n" + text
 	}
 	body, _ := windows.UTF16PtrFromString(text)
 	// YES/NO, warning icon, second/default No, foreground.
@@ -250,9 +253,20 @@ func parseBrutalBeatNames(raw string, globals []string, gesture string) ([]strin
 
 // Worker starts before the supervisor can stop Explorer. It owns no kill
 // rights, watches exact parent identity and dock heartbeat, and fails open.
-func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName, gestureReadyName, surfaceList, expectedWork string) (result error) {
+func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName, gestureReadyName, surfaceList, expectedWork string, stagingPath ...string) (result error) {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Recovery must run as the normal Windows user")
+	}
+	var stage *stagingSession
+	if len(stagingPath) > 1 {
+		return errors.New("Invalid staging watchdog configuration")
+	}
+	if len(stagingPath) == 1 && stagingPath[0] != "" {
+		ss, err := readStagingSession(stagingPath[0])
+		if err != nil || ss.Parent != parent || ss.Started != started || ss.Stop != stop || ss.ShellPID != shellPID || ss.ShellStarted != shellStarted {
+			return errors.New("Staging watchdog session mismatch")
+		}
+		stage = &ss
 	}
 	beatNames, e := parseBrutalBeatNames(beat, []string{ready, stop, arm, transition, topBarHiddenName}, gestureReadyName)
 	if e != nil {
@@ -262,7 +276,7 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		pDPIAwareness.Call(^uintptr(3))
 	}
 	initialDisplays, plan, e := readBrutalDisplayTopology(true)
-	if e != nil || len(plan) != len(beatNames) || !strings.EqualFold(plan[0].Device, monitorDevice) {
+	if e != nil || len(plan) != len(beatNames) || !strings.EqualFold(plan[0].Device, monitorDevice) || (stage != nil && len(beatNames) != 1) {
 		return errors.New("Temporary shell monitor and heartbeat sets do not match")
 	}
 	p, id, e := requireStockExplorer()
@@ -430,10 +444,68 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	watch, _ := model.NewTemporaryShellFleetWatch(len(beatHandles), time.Now())
 	reason := ""
 	lastDisplayCheck := time.Time{}
-	waitHandles := append([]windows.Handle{g.parent, g.stop}, beatHandles...)
-	surfaceStart := uint32(len(waitHandles))
-	waitHandles = append(waitHandles, surfaceHandles...)
+	var handoff model.StagingHandoff
+	generation := uint32(1)
 	for {
+		if stage != nil {
+			var message model.StagingMessage
+			readErr := stageRead(filepath.Join(stage.Dir, "handoff.json"), &message)
+			if readErr == nil && message.Generation > generation {
+				switch {
+				case !handoff.Active():
+					if !allShellSurfacesAlive(surfaceHandles) || eventIsSet(g.parent) || eventIsSet(g.stop) || !stockShellAbsent() {
+						reason = "Staging preflight lost current shell"
+						break
+					}
+					if _, e = stage.candidate(message.SHA256); e != nil {
+						reason = e.Error()
+						break
+					}
+					if e = handoff.Prepare(time.Now(), generation, message); e != nil {
+						reason = e.Error()
+						break
+					}
+					message.Phase = "prepared"
+					if e = stageWrite(filepath.Join(stage.Dir, "ack.json"), message); e != nil {
+						reason = "Staging acknowledgment failed"
+						break
+					}
+				case message.Phase == "launched":
+					next, err := stageOpenNext(*stage, &handoff, generation, message, surfaceHandles)
+					if err != nil {
+						reason = err.Error()
+						break
+					}
+					for _, v := range surfaceHandles {
+						windows.CloseHandle(v)
+					}
+					surfaceHandles = next
+					generation = message.Generation
+					watch, _ = model.NewTemporaryShellFleetWatch(len(beatHandles), time.Now())
+					message.Phase = "committed"
+					message.Surfaces = ""
+					if e = stageWrite(filepath.Join(stage.Dir, "ack.json"), message); e != nil {
+						reason = "Staging commit acknowledgment failed"
+						break
+					}
+				}
+			}
+			if reason != "" {
+				break
+			}
+			if handoff.Expired(time.Now()) {
+				reason = "Staging handoff timeout; returning to Windows"
+				break
+			}
+		}
+		waitHandles := append([]windows.Handle{g.parent, g.stop}, beatHandles...)
+		surfaceStart := uint32(len(waitHandles))
+		// Only an acknowledged, deadline-bounded handoff may omit the old
+		// process handles from the wait. Parent, global stop and topology
+		// are monitored throughout.
+		if !handoff.Active() {
+			waitHandles = append(waitHandles, surfaceHandles...)
+		}
 		status, e := windows.WaitForMultipleObjects(waitHandles, false, 750)
 		if e == nil && status >= windows.WAIT_OBJECT_0+surfaceStart && status < windows.WAIT_OBJECT_0+uint32(len(waitHandles)) {
 			reason = "WinGo desktop or top bar exited"
@@ -496,7 +568,22 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		}
 		p, id, e := requireStockExplorer()
 		newShell := e == nil && (p != shellPID || id.Started != shellStarted)
-		reason = watch.ObserveReason(time.Now(), heartbeatIndex, absent, newShell, status == windows.WAIT_OBJECT_0, status == windows.WAIT_OBJECT_0+1)
+		if handoff.Active() {
+			switch {
+			case newShell:
+				reason = "Windows restarted Explorer during staging"
+			case status == windows.WAIT_OBJECT_0:
+				reason = "Staging supervisor exited"
+			case status == windows.WAIT_OBJECT_0+1:
+				reason = "Return to Windows requested"
+			case handoff.Expired(time.Now()):
+				reason = "Staging handoff timeout"
+			case !absent:
+				reason = "Windows shell reappeared during staging"
+			}
+		} else {
+			reason = watch.ObserveReason(time.Now(), heartbeatIndex, absent, newShell, status == windows.WAIT_OBJECT_0, status == windows.WAIT_OBJECT_0+1)
+		}
 		if reason != "" {
 			break
 		}
@@ -517,6 +604,27 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		}
 	}
 	barrierError := waitShellSurfacesGone(surfaceHandles, 3500)
+	if stage != nil && handoff.Active() {
+		// New children may exist before the complete manifest is published.
+		// Their global stop and parent guard are still active. Observe any
+		// exact child already announced, then allow the independent child
+		// exit deadline before fail-open recovery.
+		var refs []model.SurfaceProcessRef
+		if stageRead(filepath.Join(stage.Dir, "booting.json"), &refs) == nil && len(refs) <= 2 {
+			if candidate, e := stage.candidate(handoff.Hash); e == nil {
+				for _, ref := range refs {
+					if ref.PID == shellPID {
+						continue
+					}
+					if handle, e := openShellSurfacePath(ref, parent, started, candidate); e == nil {
+						_, _ = windows.WaitForSingleObject(handle, 3500)
+						windows.CloseHandle(handle)
+					}
+				}
+			}
+		}
+		time.Sleep(2700 * time.Millisecond)
+	}
 	if metricsOK {
 		setMinimizedHidden(originalArrange&model.MinimizedHideFlag != 0)
 	}

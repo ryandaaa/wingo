@@ -38,3 +38,20 @@ func TestTopBarFullscreenDistinguishesMaximizeAndMonitor(t *testing.T) {
 		t.Fatal("exit fullscreen did not restore")
 	}
 }
+
+func TestFullscreenRetainedNativeStyleRequiresClientCoverage(t *testing.T) {
+	m := Bounds{0, 0, 1920, 1080}
+	work := Bounds{0, 32, 1920, 1080}
+	if !FullscreenTopBarClient(m, m, m, work, true, true) {
+		t.Fatal("fullscreen retained style missed")
+	}
+	if FullscreenTopBarClient(m, work, m, work, true, true) {
+		t.Fatal("ordinary maximize hides bar")
+	}
+	if FullscreenTopBarClient(m, m, m, m, true, true) {
+		t.Fatal("manual hidden maximize misclassified")
+	}
+	if FullscreenTopBarClient(Bounds{0, 0, 3840, 1080}, m, m, work, true, true) {
+		t.Fatal("spanning window misclassified")
+	}
+}

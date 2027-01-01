@@ -17,6 +17,13 @@ import (
 // The watchdog only retains query and synchronization rights. It cannot
 // terminate any process, even one that it has verified as its own surface.
 func openShellSurface(ref model.SurfaceProcessRef, parent uint32, parentStarted uint64) (windows.Handle, error) {
+	exe, e := os.Executable()
+	if e != nil {
+		return 0, e
+	}
+	return openShellSurfacePath(ref, parent, parentStarted, exe)
+}
+func openShellSurfacePath(ref model.SurfaceProcessRef, parent uint32, parentStarted uint64, exe string) (windows.Handle, error) {
 	if parent == 0 || parentStarted == 0 || ref.PID == 0 || ref.PID == parent || ref.PID == windows.GetCurrentProcessId() || ref.Started <= parentStarted || !sameSession(ref.PID) {
 		return 0, errors.New("invalid shell surface identity")
 	}
@@ -33,10 +40,6 @@ func openShellSurface(ref model.SurfaceProcessRef, parent uint32, parentStarted 
 	var create, exit, k, u windows.Filetime
 	if e = windows.GetProcessTimes(h, &create, &exit, &k, &u); e != nil || uint64(create.HighDateTime)<<32|uint64(create.LowDateTime) != ref.Started {
 		return 0, errors.New("shell surface process was replaced")
-	}
-	exe, e := os.Executable()
-	if e != nil {
-		return 0, e
 	}
 	buf := make([]uint16, 32768)
 	n := uint32(len(buf))

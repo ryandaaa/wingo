@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WinGo - browser screen-share check</title>
+<style>body{font:16px system-ui,sans-serif;background:#eaf1e5;color:#164c3e;max-width:650px;margin:10vh auto;padding:24px}button{background:#185243;color:white;font:inherit;border:0;border-radius:24px;padding:14px 22px}pre{white-space:pre-wrap;padding:16px;background:#fff;border-radius:16px}</style>
+<h1>Screen-share picker check</h1>
+<p>Open in the browser you use for Meet. Click the button, choose a blank tab or test window, then confirm. This invokes the browser's own permission picker and stops the capture immediately. It never records, uploads, or displays the selected content. No meeting is required.</p>
+<button id="check">Open browser share picker</button>
+<pre id="result">Ready. No capture has been requested.</pre>
+<script>
+const result=document.getElementById("result"),button=document.getElementById("check");
+button.addEventListener("click",async()=>{
+  if(!navigator.mediaDevices?.getDisplayMedia){result.textContent="Browser screen-share API unavailable in this context.";return}
+  button.disabled=true; result.textContent="Waiting for the browser picker. Choose a test tab/window, or Cancel.";
+  try{
+    const stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+    for(const track of stream.getTracks())track.stop();
+    result.textContent="PASS: browser picker returned a screen-sharing stream. All tracks stopped immediately; no content recorded or sent.";
+  }catch(e){result.textContent="Browser response: "+e.name+"\n"+e.message+"\nIf the picker did not appear, report that separately."}
+  finally{button.disabled=false}
+});
+</script></html>

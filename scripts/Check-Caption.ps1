@@ -12,6 +12,12 @@ public static class WinGoCaptionCheck {
  public delegate bool EnumProc(IntPtr h, IntPtr data);
  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f,IntPtr data);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect r);
+ [StructLayout(LayoutKind.Sequential)] public struct Point { public int x,y; }
+ [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h,out Rect r);
+ [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h,ref Point p);
+ [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ public static Rect Client(IntPtr h){Rect r; if(!GetClientRect(h,out r))return r;var a=new Point{x=r.left,y=r.top};var b=new Point{x=r.right,y=r.bottom};ClientToScreen(h,ref a);ClientToScreen(h,ref b);return new Rect{left=a.x,top=a.y,right=b.x,bottom=b.y};}
  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
  [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h,uint command);
@@ -37,10 +43,20 @@ function AtBottom($r) {
     return $false
 }
 $dest=$OutputFile
-"WinGo caption diagnostic (no titles or full paths); $(Get-Date -Format o)" | Set-Content -Encoding UTF8 $dest
+"WinGo window geometry diagnostic (no titles or full paths); $(Get-Date -Format o)" | Set-Content -Encoding UTF8 $dest
 Write-Host "Reproduce the black caption now (8 seconds)."
 1..$SampleCount | ForEach-Object {
     $stamp=Get-Date -Format 'HH:mm:ss.fff'
+    $fg=[WinGoCaptionCheck]::GetForegroundWindow()
+    if($fg -ne [IntPtr]::Zero){
+        $fp=[WinGoCaptionCheck]::Pid($fg)
+        $name=(Get-Process -Id $fp -ErrorAction SilentlyContinue).ProcessName
+        $r=[WinGoCaptionCheck]::Bounds($fg)
+        $f=[WinGoCaptionCheck]::Frame($fg)
+        $c=[WinGoCaptionCheck]::Client($fg)
+        $zoom=[WinGoCaptionCheck]::IsZoomed($fg)
+        "$stamp foreground exe=$name zoomed=$zoom rect=$($r.left),$($r.top),$($r.right),$($r.bottom) frame=$($f.left),$($f.top),$($f.right),$($f.bottom) client=$($c.left),$($c.top),$($c.right),$($c.bottom)" | Add-Content -Encoding UTF8 $dest
+    }
     $found=0
     foreach($hwnd in [WinGoCaptionCheck]::Windows()) {
         if(-not [WinGoCaptionCheck]::IsWindowVisible($hwnd)){continue}

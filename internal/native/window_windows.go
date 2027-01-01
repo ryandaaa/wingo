@@ -374,6 +374,13 @@ func Run(s *model.State) error {
 	}
 	defer e.Close()
 	h := &host{engine: e, state: s, dirty: true, dockMonitor: chosen}
+	if s.StagingReplacement {
+		st, e := readStagingSession(s.StagingSession)
+		if e != nil {
+			return e
+		}
+		h.overlayShellPID, h.overlayShellStarted = st.ShellPID, st.ShellStarted
+	}
 	if s.Window == "Clipboard" && s.IndependentWindow() {
 		h.rememberClipTarget()
 	}
@@ -490,7 +497,7 @@ func Run(s *model.State) error {
 	h.syncMotion()
 	if s.IndependentDock() && (!s.OverlayMulti || s.OverlayPrimary) && os.Getenv("WINGO_SMOKE_DIR") == "" {
 		h.initTray(icon)
-		if !h.trayRegistered {
+		if !h.trayRegistered && !s.StagingReplacement {
 			pDestroyWindow.Call(hwnd)
 			return fmt.Errorf("WinGo dock could not register its Windows tray recovery icon. Windows shell is unchanged; try normal preview instead.")
 		}

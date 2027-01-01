@@ -58,3 +58,19 @@ func FullscreenTopBar(window, monitor Bounds, captioned, maximized bool) bool {
 	return window.Left >= monitor.Left-2 && window.Top >= monitor.Top-2 &&
 		window.Right <= monitor.Right+2 && window.Bottom <= monitor.Bottom+2
 }
+
+// Some real fullscreen apps retain native style/maximize bits even though
+// their entire client area occupies the monitor. Require both actual frame
+// and client coverage, plus a reserved work-area inset before accepting the
+// retained-style case. No app-specific class/name exceptions.
+func FullscreenTopBarClient(frame, client, monitor, work Bounds, captioned, maximized bool) bool {
+	if FullscreenTopBar(frame, monitor, captioned, maximized) {
+		return true
+	}
+	if work.Top <= monitor.Top+2 {
+		return false
+	}
+	// Raw frame can extend a couple of resize pixels outside the screen;
+	// its actual client must nevertheless match the physical monitor.
+	return FullscreenTopBar(frame, monitor, false, false) && FullscreenTopBar(client, monitor, false, false)
+}

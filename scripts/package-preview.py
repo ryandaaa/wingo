@@ -55,6 +55,10 @@ if args.brutal:
     launchers["Mode Brutal (Experimental).cmd"]="-brutal"
     launchers["Mode Brutal (WinRust Style).cmd"]="-brutal-guarded"
     launchers["Mode Brutal (WinRust Style, experimental three fingers).cmd"]="-brutal-guarded -gestures"
+    launchers["Start WinGo Staging.cmd"]="-staging-guarded"
+    launchers["Start WinGo Staging (experimental three fingers).cmd"]="-staging-guarded -gestures"
+    launchers["Apply Staging Update.cmd"]="-staging-apply"
+    launchers["Restart Staging Shell.cmd"]="-staging-restart"
 readme=f"""WinGo Bloom — Preview 6 (Windows 10/11 x64)
 1 Januari 2027 | {args.checkpoint}
 
@@ -161,6 +165,9 @@ for item in sorted(portable.rglob("*")):
         files["7-ZipPortable/"+item.relative_to(portable).as_posix()]=item.read_bytes()
 files["7-Zip Portable.cmd"]=ascii_crlf('@echo off\nstart "" "%~dp07-ZipPortable\\7-ZipPortable.exe"\n')
 if args.brutal:
+    files["Check-Screen-Share.html"]=(root/"scripts/Check-Screen-Share.html").read_bytes()
+    files["Check-Caption.ps1"]=(root/"scripts/Check-Caption.ps1").read_bytes()
+    files["Check-Caption.cmd"]=ascii_crlf('@echo off\npowershell.exe -NoLogo -NoProfile -File "%~dp0Check-Caption.ps1"\npause\n')
     files["Restore Explorer.cmd"]=ascii_crlf('@echo off\nstart "" "%SystemRoot%\\explorer.exe"\n')
     files["Check WinGo settings.cmd"]=ascii_crlf('@echo off\nstart "" /wait "%~dp0WinGo.exe" -check-shell-settings\n')
     files["Restore WinGo settings.cmd"]=ascii_crlf('@echo off\nstart "" /wait "%~dp0WinGo.exe" -restore-shell-settings\n')
