@@ -253,7 +253,7 @@ func ValidateEditableRoot(path string) error {
 		return errors.New("Editable folder is unavailable or linked")
 	}
 	real, err := filepath.EvalSymlinks(path)
-	if err != nil || !strings.EqualFold(filepath.Clean(real), filepath.Clean(path)) {
+	if err != nil || !model.SamePathSpelling(path, real) {
 		return errors.New("Choose a folder without linked parent paths")
 	}
 	return nil
@@ -269,7 +269,8 @@ func (h *host) confirmLiveEdit() {
 		return
 	}
 	real, err := filepath.EvalSymlinks(path)
-	if err != nil || !model.Inside(ex.Root, real) {
+	root, rootErr := filepath.EvalSymlinks(ex.Root)
+	if err != nil || rootErr != nil || !model.Inside(root, real) || !model.SamePathSpelling(path, real) || !model.SamePathSpelling(ex.Root, root) {
 		h.state.Status = "Folder is unavailable"
 		return
 	}

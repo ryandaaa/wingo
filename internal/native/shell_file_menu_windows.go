@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"unsafe"
 
 	"github.com/ryandaaa/wingo/internal/model"
@@ -47,7 +46,7 @@ func verifiedShellFile(e model.Entry) error {
 		return errors.New("Choose a local drive")
 	}
 	resolved, err := filepath.EvalSymlinks(e.Path)
-	if err != nil || !strings.EqualFold(filepath.Clean(resolved), filepath.Clean(e.Path)) {
+	if err != nil || !model.SamePathSpelling(e.Path, resolved) {
 		return errors.New("Linked or unavailable items cannot be handed off")
 	}
 	info, err := os.Lstat(e.Path)

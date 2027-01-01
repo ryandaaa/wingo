@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"unsafe"
 
@@ -58,7 +57,7 @@ func TestNativeFileDragDataCFHDROP(t *testing.T) {
 	for _, want := range paths {
 		found := false
 		for _, p := range got {
-			if strings.EqualFold(filepath.Clean(p), filepath.Clean(want)) {
+			if model.SamePathSpelling(p, want) {
 				found = true
 			}
 		}

@@ -33,8 +33,8 @@ func shellSafePath(path string) bool {
 	}
 	return true
 }
-func checkedLivePath(root, p string, folder bool) (string, error) {
-	if p == "" || !shellSafePath(p) || !Inside(root, p) {
+func checkedLivePath(rootInput, root, p string, folder bool) (string, error) {
+	if p == "" || !shellSafePath(p) || (!Inside(rootInput, p) && !Inside(root, p)) {
 		return "", errors.New("outside selected editable folder")
 	}
 	info, e := os.Lstat(p)
@@ -48,7 +48,7 @@ func checkedLivePath(root, p string, folder bool) (string, error) {
 	if e != nil {
 		return "", e
 	}
-	if !shellSafePath(real) || !Inside(root, real) {
+	if !shellSafePath(real) || !Inside(root, real) || !SamePathSpelling(p, real) {
 		return "", errors.New("path resolves outside selected editable folder")
 	}
 	if folder && !info.IsDir() {
@@ -60,11 +60,15 @@ func checkedLivePath(root, p string, folder bool) (string, error) {
 	return real, nil
 }
 func (p LiveFilePlan) Validate() (LiveFilePlan, error) {
-	root, e := filepath.EvalSymlinks(p.Root)
+	rootInput := filepath.Clean(p.Root)
+	if !shellSafePath(rootInput) {
+		return p, errors.New("invalid editable folder")
+	}
+	root, e := filepath.EvalSymlinks(rootInput)
 	if e != nil {
 		return p, e
 	}
-	if !shellSafePath(root) {
+	if !shellSafePath(root) || !SamePathSpelling(rootInput, root) {
 		return p, errors.New("invalid editable folder")
 	}
 	info, err := os.Stat(root)
@@ -74,7 +78,7 @@ func (p LiveFilePlan) Validate() (LiveFilePlan, error) {
 	p.Root = root
 	switch p.Op {
 	case "newfolder", "copy", "move":
-		p.Destination, e = checkedLivePath(root, p.Destination, true)
+		p.Destination, e = checkedLivePath(rootInput, root, p.Destination, true)
 		if e != nil {
 			return p, e
 		}
@@ -104,7 +108,7 @@ func (p LiveFilePlan) Validate() (LiveFilePlan, error) {
 	seen := map[string]bool{}
 	for _, source := range p.Sources {
 		var src string
-		if p.Op == "copy" && !Inside(root, source) {
+		if p.Op == "copy" && !Inside(rootInput, source) && !Inside(root, source) {
 			// External clipboard/drop items may be copied, never moved.
 			if !shellSafePath(source) {
 				return p, errors.New("invalid external path")
@@ -120,11 +124,11 @@ func (p LiveFilePlan) Validate() (LiveFilePlan, error) {
 			if err != nil {
 				return p, err
 			}
-			if !shellSafePath(src) {
+			if !shellSafePath(src) || !SamePathSpelling(source, src) {
 				return p, errors.New("external path is not supported by Windows Shell")
 			}
 		} else {
-			src, e = checkedLivePath(root, source, false)
+			src, e = checkedLivePath(rootInput, root, source, false)
 			if e != nil {
 				return p, e
 			}

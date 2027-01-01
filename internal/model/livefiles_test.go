@@ -49,3 +49,31 @@ func TestLiveFilePlanConfinesMutation(t *testing.T) {
 		t.Fatal("source changed")
 	}
 }
+
+// An ordinary name alias must never grant an escape via a linked directory.
+func TestLinkedParentDoesNotAuthorizeMutation(t *testing.T) {
+	root, other := t.TempDir(), t.TempDir()
+	outside := filepath.Join(other, "untouched.txt")
+	if err := os.WriteFile(outside, []byte("untouched"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "linked")
+	if err := os.Symlink(other, link); err != nil {
+		t.Skip("symlinks unavailable:", err)
+	}
+	path := filepath.Join(link, "untouched.txt")
+	e := NewExplorer(root)
+	e.Jump(link)
+	e.Select(path)
+	for _, action := range []func() error{func() error { return e.Copy(true) }, func() error { return e.Rename("bad") }, func() error { return e.NewFolder("bad") }, e.Recycle} {
+		if err := action(); err == nil {
+			t.Fatal("linked escape accepted")
+		}
+	}
+	if _, err := (LiveFilePlan{Root: root, Op: "delete", Sources: []string{path}}).Validate(); err == nil {
+		t.Fatal("live mutation escaped selected root")
+	}
+	if got, err := os.ReadFile(outside); err != nil || string(got) != "untouched" {
+		t.Fatal("outside modified", err)
+	}
+}

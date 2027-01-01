@@ -3,11 +3,11 @@
 package native
 
 import (
+	"github.com/ryandaaa/wingo/internal/model"
 	"golang.org/x/sys/windows"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"unsafe"
 )
@@ -53,7 +53,7 @@ func TestNativeRecentReadsRawLinkFixtureInMemory(t *testing.T) {
 	}
 	// No Resolve call: parsing is from a memory stream and an ordinary
 	// synthetic target; no real Windows recent folder is inspected.
-	if got := rawRecentLinkTarget(data); !strings.EqualFold(filepath.Clean(got), filepath.Clean(target)) {
+	if got := rawRecentLinkTarget(data); !model.SamePathSpelling(got, target) {
 		t.Fatalf("raw target = %q", got)
 	}
 	if got := rawRecentLinkTarget([]byte("bogus")); got != "" {

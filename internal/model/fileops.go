@@ -33,6 +33,21 @@ func (e *Explorer) checked(path string) (string, error) {
 	if !Inside(r, p) {
 		return "", errors.New("outside preview workspace")
 	}
+	// Keep the same root spelling for selection, clipboard, recycle and
+	// undo records, while retaining the canonical destination basename.
+	// EvalSymlinks on Windows also expands DOS aliases; comparing the
+	// returned long path directly against a short root breaks copy/paste.
+	if !SamePathSpelling(e.Root, r) || !SamePathSpelling(path, p) {
+		return "", errors.New("linked paths are not writable in preview")
+	}
+	relative, err := filepath.Rel(r, p)
+	if err != nil {
+		return "", err
+	}
+	stable := filepath.Join(e.Root, relative)
+	if !SamePathSpelling(stable, p) {
+		return "", errors.New("selected path changed")
+	}
 	info, err := os.Lstat(path)
 	if err != nil {
 		return "", err
@@ -40,7 +55,7 @@ func (e *Explorer) checked(path string) (string, error) {
 	if info.Mode()&os.ModeSymlink != 0 {
 		return "", errors.New("symbolic links are not writable in preview")
 	}
-	return p, nil
+	return stable, nil
 }
 func (e *Explorer) checkedCurrentSelection() (string, error) {
 	paths := e.SelectedPaths()

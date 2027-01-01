@@ -368,8 +368,8 @@ func (e *Explorer) NewFolder(name string) error {
 	if err != nil {
 		return err
 	}
-	if !Inside(root, real) {
-		return fmt.Errorf("outside preview workspace")
+	if !Inside(root, real) || !SamePathSpelling(e.Root, root) || !SamePathSpelling(path, real) {
+		return fmt.Errorf("outside preview workspace or linked folder")
 	}
 	return os.Mkdir(filepath.Join(real, name), 0700)
 }
