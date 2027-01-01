@@ -536,8 +536,16 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 				return 0
 			}
 		}
+		if id, ok := strings.CutPrefix(a, "desktop-icon:"); ok && h.state.DesktopLayer() {
+			ctrl, _, _ := pGetKey.Call(0x11)
+			if int16(ctrl) < 0 {
+				h.state.SelectDesktopIcon(id, true)
+				h.redraw(hwnd)
+				return 0
+			}
+		}
 		if a == "" {
-			h.state.DesktopSelected = ""
+			h.state.SetDesktopSelection(nil)
 			h.state.Panel = ""
 			h.state.Focus = ""
 		} else {

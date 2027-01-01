@@ -20,7 +20,7 @@ func (h *host) desktopAction(a string) bool {
 	action := ""
 	if id, ok := strings.CutPrefix(a, "desktop-icon:"); ok {
 		if _, found := h.state.DesktopFileAt(id); found {
-			h.state.DesktopSelected = id
+			h.state.SelectDesktopIcon(id, false)
 			return true
 		}
 		action = h.state.DesktopIconAction(id)
@@ -41,6 +41,9 @@ func (h *host) desktopAction(a string) bool {
 			return true
 		case "desktop:toggle-icons":
 			h.state.DesktopIconsHidden = !h.state.DesktopIconsHidden
+			if h.state.DesktopIconsHidden {
+				h.state.SetDesktopSelection(nil)
+			}
 			h.savePreferences(a)
 			return true
 		case "desktop:reset":

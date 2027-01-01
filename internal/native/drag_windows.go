@@ -25,6 +25,11 @@ func (h *host) beginDrag(x, y float64) {
 		return
 	}
 	a := h.frame.HitAt(x, y)
+	if a == "" && h.state.DesktopLayer() && h.state.Window == "" && !h.state.DesktopIconsHidden && h.frame.Scale > 0 {
+		h.drag = dragState{Action: "desktop:marquee", X: x, Y: y}
+		pCapture.Call(h.hwnd)
+		return
+	}
 	// Only start a dock drag while clicking the actual taskbar region.
 	if strings.HasPrefix(a, "app:") && y/h.frame.Scale < float64(h.frame.Image.Bounds().Dy())/h.frame.Scale-70 {
 		return
@@ -92,11 +97,24 @@ func (h *host) updateDrag(x, y float64) bool {
 		h.fileExportDrag(path)
 		return true
 	}
+	if h.drag.Action == "desktop:marquee" {
+		scale := h.frame.Scale
+		if !h.drag.Active {
+			ctrl, _, _ := pGetKey.Call(0x11)
+			if !h.state.BeginDesktopMarquee(h.drag.X/scale, h.drag.Y/scale, int16(ctrl) < 0) {
+				return false
+			}
+			h.drag.Active = true
+		}
+		h.state.UpdateDesktopMarquee(x/scale, y/scale, float64(h.frame.Image.Bounds().Dx())/scale, float64(h.frame.Image.Bounds().Dy())/scale)
+		h.redraw(h.hwnd)
+		return true
+	}
 	h.drag.Active = true
 	if id, ok := strings.CutPrefix(h.drag.Action, "desktop-icon:"); ok {
 		w, ht := float64(h.frame.Image.Bounds().Dx())/h.frame.Scale, float64(h.frame.Image.Bounds().Dy())/h.frame.Scale
-		h.state.DesktopRecycleHover = h.state.DesktopShortcutOverBin(id, x/h.frame.Scale, y/h.frame.Scale, w, ht)
 		h.state.MoveDesktopIcon(id, h.drag.OriginX+(x-h.drag.X)/h.frame.Scale, h.drag.OriginY+(y-h.drag.Y)/h.frame.Scale, w, ht)
+		h.state.DesktopRecycleHover = len(h.state.DesktopDragGroup) < 2 && h.state.DesktopShortcutOverBin(id, x/h.frame.Scale, y/h.frame.Scale, w, ht)
 		h.redraw(h.hwnd)
 		return true
 	}
@@ -133,6 +151,12 @@ func (h *host) endDrag() bool {
 	}
 	h.drag = dragState{}
 	h.state.Drag = model.DragIndicator{}
+	if d.Action == "desktop:marquee" {
+		h.state.EndDesktopMarquee(false)
+		pReleaseCapture.Call()
+		h.redraw(h.hwnd)
+		return d.Active
+	}
 	if strings.HasPrefix(d.Action, "archive-export:") && d.Active {
 		h.cancelArchiveExport()
 		pReleaseCapture.Call()
@@ -148,8 +172,13 @@ func (h *host) endDrag() bool {
 			h.redraw(h.hwnd)
 			return true
 		}
+		group := h.state.DesktopDragIDs()
 		if h.state.CommitDesktopIcon(float64(h.frame.Image.Bounds().Dx())/h.frame.Scale, float64(h.frame.Image.Bounds().Dy())/h.frame.Scale) {
-			h.savePreferences("desktop:move:" + id)
+			action := "desktop:move:" + id
+			if len(group) > 1 {
+				action = "desktop:move-group:" + strings.Join(group, ",")
+			}
+			h.savePreferences(action)
 		}
 		pReleaseCapture.Call()
 		h.redraw(h.hwnd)
@@ -161,6 +190,7 @@ func (h *host) endDrag() bool {
 		return true
 	}
 	h.state.DesktopDrag = model.DesktopMove{}
+	h.state.DesktopDragGroup = nil
 	pReleaseCapture.Call()
 	if !d.Active {
 		return false
@@ -184,6 +214,8 @@ func (h *host) endDrag() bool {
 func (h *host) cancelDrag() {
 	h.cancelArchiveExport()
 	h.state.DesktopRecycleHover = false
+	h.state.EndDesktopMarquee(true)
+	h.state.DesktopDragGroup = nil
 	if h.drag.Action != "" {
 		if h.drag.Action == "preview:move" && h.drag.Active && h.frame.Image != nil {
 			h.state.MovePreviewWindow(h.drag.Window, h.drag.OriginX, h.drag.OriginY, float64(h.frame.Image.Bounds().Dx())/h.frame.Scale, float64(h.frame.Image.Bounds().Dy())/h.frame.Scale)

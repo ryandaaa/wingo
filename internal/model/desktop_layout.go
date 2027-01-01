@@ -133,7 +133,9 @@ func (s *State) DesktopRects(w, h float64) []DesktopIconRect {
 		inset := s.desktopTopInset()
 		p := clampDesktopPoint(DesktopPoint{desktopX + float64(cell.Col)*desktopStep, desktopY + float64(cell.Row)*desktopStep}, w, s.desktopGridHeight(h))
 		p.Y += inset
-		if s.DesktopDrag.ID == id {
+		if group, ok := s.DesktopDragGroup[id]; ok {
+			p = group
+		} else if s.DesktopDrag.ID == id {
 			p = s.DesktopDrag.Point
 		}
 		out = append(out, DesktopIconRect{id, Rect{p.X, p.Y, desktopW, desktopH}})
@@ -180,6 +182,10 @@ func (s *State) MoveDesktopIcon(id string, x, y, w, h float64) bool {
 	if !s.DesktopLayer() || s.Window != "" || s.DesktopIconsHidden || !s.HasDesktopIcon(id) {
 		return false
 	}
+	if s.moveDesktopGroup(id, x, y, w, h) {
+		return true
+	}
+	s.DesktopDragGroup = nil
 	inset := s.desktopTopInset()
 	p := clampDesktopPoint(DesktopPoint{x, y - inset}, w, s.desktopGridHeight(h))
 	p.Y += inset
@@ -187,6 +193,9 @@ func (s *State) MoveDesktopIcon(id string, x, y, w, h float64) bool {
 	return true
 }
 func (s *State) CommitDesktopIcon(w, h float64) bool {
+	if len(s.DesktopDragGroup) > 1 {
+		return s.commitDesktopGroup(w, h)
+	}
 	d := s.DesktopDrag
 	s.DesktopDrag = DesktopMove{}
 	if !s.HasDesktopIcon(d.ID) || !s.DesktopLayer() {
@@ -213,7 +222,7 @@ func (s *State) CommitDesktopIcon(w, h float64) bool {
 		s.DesktopPositions = map[string]DesktopCell{}
 	}
 	s.DesktopPositions[d.ID] = p
-	s.DesktopSelected = d.ID
+	s.SetDesktopSelection([]string{d.ID})
 	return true
 }
 func (s *State) PreviewWindowRect(w, h float64) Rect {

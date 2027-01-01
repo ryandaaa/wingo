@@ -73,9 +73,7 @@ func (s *State) SetDesktopFiles(roots []string, entries []Entry, limited bool) {
 	})
 	s.DesktopFiles = items
 	s.DesktopFilesLimited = limited
-	if s.DesktopSelected != "" && !s.HasDesktopIcon(s.DesktopSelected) {
-		s.DesktopSelected = ""
-	}
+	s.SetDesktopSelection(s.DesktopSelectedIDs())
 }
 func (s *State) DesktopFileAt(id string) (DesktopFile, bool) {
 	if !s.IndependentDesktop() {

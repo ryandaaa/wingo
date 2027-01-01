@@ -183,6 +183,13 @@ func MergePreferences(base, desired Preferences, action string) Preferences {
 		if p, ok := desired.DesktopPositions[id]; ok && IsDesktopIcon(id) {
 			base.DesktopPositions[id] = p
 		}
+	case strings.HasPrefix(action, "desktop:move-group:"):
+		base.DesktopPositions = CleanDesktopCells(base.DesktopPositions)
+		for _, id := range strings.Split(strings.TrimPrefix(action, "desktop:move-group:"), ",") {
+			if p, ok := desired.DesktopPositions[id]; ok && IsDesktopIcon(id) {
+				base.DesktopPositions[id] = p
+			}
+		}
 	case action == "desktop:reset":
 		base.DesktopPositions = map[string]DesktopCell{}
 	case action == "desktop:toggle-icons":

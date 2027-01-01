@@ -64,6 +64,9 @@ type State struct {
 	DesktopPositions                                                                                          map[string]DesktopCell
 	DesktopFiles                                                                                              []DesktopFile
 	DesktopSelected                                                                                           string
+	DesktopSelection                                                                                          []string
+	DesktopMarquee                                                                                            DesktopMarquee
+	DesktopDragGroup                                                                                          map[string]DesktopPoint
 	DesktopFilesLimited                                                                                       bool
 	DesktopIconsHidden                                                                                        bool
 	DesktopDrag                                                                                               DesktopMove

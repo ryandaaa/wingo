@@ -21,7 +21,7 @@ func (c *canvas) desktop() {
 		r := item.Rect
 		action := "desktop-icon:" + item.ID
 		hover, press := c.hoverLevel(action), c.s.Motion.Press.Level(action)
-		if c.s.DesktopDrag.ID == item.ID {
+		if c.s.DesktopDragging(item.ID) {
 			hover = 1
 			press = 0
 		}
@@ -29,7 +29,7 @@ func (c *canvas) desktop() {
 			hover = 1
 			c.rr(r.X+2, r.Y-3, r.W-4, r.H, 14, c.p.Active)
 		}
-		selected := isFile && c.s.DesktopSelected == item.ID
+		selected := c.s.DesktopIsSelected(item.ID)
 		if hover > 0 || press > 0 || selected {
 			selectionAlpha := 0.
 			if selected {
@@ -86,14 +86,23 @@ func (c *canvas) desktop() {
 		c.hit(r, action, hitLabel)
 	}
 	for _, item := range rects {
-		if c.s.DesktopDrag.ID != item.ID {
+		if !c.s.DesktopDragging(item.ID) {
 			drawIcon(item)
 		}
 	}
 	for _, item := range rects {
-		if c.s.DesktopDrag.ID == item.ID {
+		if c.s.DesktopDragging(item.ID) {
 			drawIcon(item)
 		}
+	}
+	if m := c.s.DesktopMarquee; m.Active && m.Rect.W > 0 && m.Rect.H > 0 {
+		// Accent-tinted, transparent rectangle. It does not register hits;
+		// the captured drag owns input until release.
+		v := parseHex(c.p.Active)
+		c.dc.SetRGBA(float64(v.R)/255, float64(v.G)/255, float64(v.B)/255, .20)
+		c.dc.DrawRoundedRectangle(m.Rect.X, m.Rect.Y, m.Rect.W, m.Rect.H, 3)
+		c.dc.Fill()
+		c.stroke(m.Rect.X+.5, m.Rect.Y+.5, max(0, m.Rect.W-1), max(0, m.Rect.H-1), 3, c.p.Active)
 	}
 }
 

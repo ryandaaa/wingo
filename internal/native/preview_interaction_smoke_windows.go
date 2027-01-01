@@ -74,6 +74,25 @@ func (h *host) previewInteractionTick() {
 			return
 		}
 		h.interactionPass("Desktop hover, pointer capture, drag and snap without launch")
+		// Reverse-direction marquee from verified blank space captures all
+		// three sample icons and must never launch an app or write settings.
+		mx, my := int(w*.38*scale), int(ht*.50*scale)
+		if h.frame.HitAt(float64(mx), float64(my)) != "" {
+			h.interactionFail("Marquee start not blank")
+			return
+		}
+		h.mouseMessage(0x0201, mx, my, 1)
+		h.mouseMessage(0x0200, int(2*scale), int(4*scale), 1)
+		if !h.state.DesktopMarquee.Active || len(h.state.DesktopSelectedIDs()) != 3 {
+			h.interactionFail("Marquee did not select all sample icons")
+			return
+		}
+		h.mouseMessage(0x0202, int(2*scale), int(4*scale), 0)
+		if h.state.DesktopMarquee.Active || h.drag.Action != "" || len(h.state.DesktopSelectedIDs()) != 3 || h.state.Window != "" {
+			h.interactionFail("Marquee release lost selection or launched application")
+			return
+		}
+		h.interactionPass("Captured desktop marquee selects multiple icons")
 		// A press outside followed by release over Studio may not launch.
 		sx, sy, found := h.interactionHit("desktop-icon:studio", .5)
 		if !found {
