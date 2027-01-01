@@ -17,6 +17,10 @@ func (c *canvas) topBar() {
 	if d.Clock.W < 160 {
 		caption = c.s.Now.Format("15:04")
 	}
+	attention := len(c.s.WindowAttention) > 0 && d.Active.W >= 82
+	if attention {
+		d.Active.W -= 34
+	}
 	d.Active.W = min(d.Active.W, math.Ceil(c.measure(label, 13, 620))+43)
 	clockW := min(d.Clock.W, math.Ceil(c.measure(caption, 13, 650))+24)
 	d.Clock.X += (d.Clock.W - clockW) / 2
@@ -76,6 +80,14 @@ func (c *canvas) topBar() {
 		visibleLabel := c.ellipsis(label, d.Active.W-43, 13, 620)
 		c.fixedLabelCentered(visibleLabel, x+25+c.measure(visibleLabel, 13, 620)/2, d.Active.Y+d.Active.H/2, 13, 620, c.p.Ink)
 		finish()
+	}
+	if attention {
+		r := model.Rect{X: d.Active.Right() + 2, Y: 2, W: 30, H: 28}
+		if r.Right() <= d.Clock.X-2 {
+			c.rr(r.X+3, r.Y+2, r.W-6, r.H-4, 12, c.p.Active)
+			c.icon("monitor", r.X+6, r.Y+5, 18, c.p.Ink)
+			c.hit(r, "workspace:panel", "Windows requesting attention")
+		}
 	}
 	if d.Clock.W > 45 {
 		finish := c.beginPress(d.Clock, "topbar:calendar")

@@ -21,6 +21,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		r, _, _ := pDef.Call(hwnd, uintptr(msg), wp, lp)
 		return r
 	}
+	if h.attentionMessage != 0 && msg == h.attentionMessage && hwnd == h.hwnd {
+		h.receiveWindowAttention(wp, lp)
+		return 0
+	}
 	if h.desktopDismissMessage != 0 && msg == h.desktopDismissMessage {
 		h.dismissDesktopClick(wp)
 		return 0
@@ -256,6 +260,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case 0x0002:
+		h.stopWindowAttention()
 		if h.checksumCancel != nil {
 			h.checksumCancel()
 		}

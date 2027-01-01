@@ -55,6 +55,9 @@ func (c *canvas) temporaryWindowOverview() {
 			if v.Minimized {
 				sub = "Minimized"
 			}
+			if c.s.WindowNeedsAttention(v) {
+				sub = "Requesting attention"
+			}
 			c.opticalText(c.ellipsis(sub, q.W-62, 11, 400), q.X+51, q.Y+35, 11, 400, c.p.Sub)
 			finish()
 			c.hit(q, act, title)

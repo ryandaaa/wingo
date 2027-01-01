@@ -27,5 +27,6 @@ func (s *State) TemporaryWindowOverview() ([]WindowRef, bool) {
 			rows = append(rows, w)
 		}
 	}
+	sort.SliceStable(rows, func(i, j int) bool { return s.WindowNeedsAttention(rows[i]) && !s.WindowNeedsAttention(rows[j]) })
 	return rows, false
 }

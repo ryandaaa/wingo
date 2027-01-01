@@ -255,6 +255,8 @@ func (h *host) reconcileWindows() {
 			h.state.Apps = append(h.state.Apps, model.App{Name: g.Name, Icon: "monitor", Color: "#a7dcc0", Path: g.Path})
 		}
 	}
+	realForeground, _, _ := pForeground.Call()
+	h.state.ReconcileWindowAttention(uint64(realForeground))
 	previous := h.state.DockApps
 	h.state.DockApps = append([]string(nil), h.state.DockPinned...)
 	seen := map[string]bool{}

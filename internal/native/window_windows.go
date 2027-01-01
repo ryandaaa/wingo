@@ -183,6 +183,7 @@ type host struct {
 	brutalDesktopReady                                   bool
 	showDesktopSaved                                     []model.ShowDesktopRecord
 	showDesktopAt                                        time.Time
+	attentionMessage                                     uint32
 	batteryNotice                                        model.BatteryNotice
 	brutalHook                                           *brutalRunHook
 	desktopFileResults                                   chan desktopFilesResult

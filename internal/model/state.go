@@ -153,6 +153,7 @@ type State struct {
 	JumpLoading                                                                                               bool
 	JumpScroll                                                                                                int
 	Emoji                                                                                                     EmojiState
+	WindowAttention                                                                                           map[string]bool
 	WindowGroups                                                                                              map[string][]WindowRef
 	Drag                                                                                                      DragIndicator
 	Surface                                                                                                   Surface

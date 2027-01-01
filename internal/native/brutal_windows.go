@@ -811,6 +811,7 @@ func (h *host) brutalTick() {
 		return
 	}
 	h.state.BrutalActive = true
+	h.startWindowAttention()
 	h.state.Status = "Temporary shell active — Win+R, explorer.exe to restore"
 	h.refreshBatteryStatus()
 	h.redraw(h.hwnd)

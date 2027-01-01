@@ -64,3 +64,36 @@ func TestTopBarContentSizedTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestTopBarAttentionAppearsOnlyForLiveHint(t *testing.T) {
+	s := model.New(t.TempDir())
+	s.Surface = model.SurfaceDock
+	s.OverlayBrutal = true
+	s.BrutalActive = true
+	s.Foreground = "Chromium"
+	s.ReducedMotion = true
+	e, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	row := model.WindowRef{ID: 21, Token: "aaaaaaaaaaaaaaaaaaaaaaaa", Title: "Terminal"}
+	s.WindowGroups = map[string][]model.WindowRef{"Terminal": {row}}
+	for _, scale := range []float64{1, 1.5, 2} {
+		s.WindowAttention = nil
+		f := e.Render(s, int(1366*scale), int(768*scale), scale)
+		for _, h := range f.Hits {
+			if h.Action == "workspace:panel" {
+				t.Fatal("invented attention")
+			}
+		}
+		s.MarkWindowAttention(row)
+		f = e.Render(s, int(1366*scale), int(768*scale), scale)
+		active := hitRect(t, f, "topbar:active")
+		attention := hitRect(t, f, "workspace:panel")
+		clock := hitRect(t, f, "topbar:calendar")
+		if active.Right() > attention.X || attention.Right() > clock.X {
+			t.Fatal("attention hit overlaps bar")
+		}
+	}
+}
