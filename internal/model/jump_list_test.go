@@ -62,3 +62,40 @@ func TestJumpContextKeepsShellToolsOnShellMenu(t *testing.T) {
 	}
 	t.Fatal("shell tools missing from Start context")
 }
+
+func TestJumpDocumentIdentityAndTypes(t *testing.T) {
+	exe := "editor.exe"
+	candidates := []ShortcutIdentity{
+		{Name: "Editor", Target: exe, AppID: "Ryanda.Editor"},
+		{Name: "Editor", Target: "other.exe", AppID: "Other.Editor"},
+		{Name: "Editor", Target: exe, AppID: "ryanda.editor"},
+	}
+	if got := JumpDocumentAppID(exe, candidates); got != "Ryanda.Editor" {
+		t.Fatalf("got %q", got)
+	}
+	if got := JumpDocumentAppID(exe, append(candidates, ShortcutIdentity{Target: exe, AppID: "Other.Profile"})); got != "" {
+		t.Fatalf("ambiguous id %q", got)
+	}
+	for _, bad := range []string{"WinGo.Internal.Notes", "bad id", "bad/id", "bad\\id", "bad\x00"} {
+		if got := JumpDocumentAppID(exe, []ShortcutIdentity{{Target: exe, AppID: bad}}); got != "" {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	for _, ext := range []string{".exe", ".lnk", ".url", ".cmd", ".ps1", ".bat", ".docm", ".msi", ""} {
+		if _, ok := NewJumpDocument(exe, "Ryanda.Editor", "sample"+ext); ok {
+			t.Errorf("accepted %q", ext)
+		}
+	}
+	a, ok := NewJumpDocument(exe, "Ryanda.Editor", "sample.PDF")
+	if !ok || a.Title != "sample.PDF" || a.Document != "sample.PDF" || a.Args != "" || a.AppID != "Ryanda.Editor" {
+		t.Fatalf("invalid %#v", a)
+	}
+	b, _ := NewJumpDocument(exe, "ryanda.editor", "sample.pdf")
+	if a.ID != b.ID {
+		t.Fatal("case created duplicate")
+	}
+	b, _ = NewJumpDocument(exe, "Other.Editor", "sample.pdf")
+	if a.ID == b.ID {
+		t.Fatal("different AppID shared identity")
+	}
+}

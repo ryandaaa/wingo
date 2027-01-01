@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 	"unsafe"
 
 	"github.com/ryandaaa/wingo/internal/model"
@@ -19,8 +20,8 @@ var jumpTitleKey = propertyKey{windows.GUID{Data1: 0xf29f85e0, Data2: 0x4ff9, Da
 var jumpSeparatorKey = propertyKey{windows.GUID{Data1: 0x9f4c2855, Data2: 0x9f79, Data3: 0x4b39, Data4: [8]byte{0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3}}, 6}
 
 type jumpResult struct {
-	App, Exe string
-	Snapshot model.JumpSnapshot
+	App, Exe, AppID string
+	Snapshot        model.JumpSnapshot
 }
 
 func (h *host) jumpExe(name string) string {
@@ -116,7 +117,7 @@ func decodeJumpData(raw []byte, exe string) []model.JumpGroup {
 	}
 	return model.FilterJumpGroups(groups, exe)
 }
-func readJumpList(exe string) model.JumpSnapshot {
+func readCustomJumpList(exe string) model.JumpSnapshot {
 	r := model.JumpSnapshot{}
 	if exe == "" {
 		r.Status = "No verified executable for this app"
@@ -124,7 +125,7 @@ func readJumpList(exe string) model.JumpSnapshot {
 	}
 	base := strings.ToLower(filepath.Base(exe))
 	switch base {
-	case "cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe", "regsvr32.exe":
+	case "cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe", "regsvr32.exe", "msiexec.exe", "python.exe", "pythonw.exe", "node.exe", "perl.exe", "ruby.exe", "java.exe", "javaw.exe", "bash.exe", "sh.exe", "wsl.exe", "wt.exe", "windowsterminal.exe":
 		r.Status = "Command hosts do not expose automatic jump actions in WinGo"
 		return r
 	}
@@ -201,11 +202,23 @@ func readJumpList(exe string) model.JumpSnapshot {
 	}
 	return r
 }
+func readJumpList(exe, appID string) model.JumpSnapshot {
+	r := readCustomJumpList(exe)
+	if strings.Contains(r.Status, "Command hosts") {
+		return r
+	}
+	if groups := readJumpDocuments(exe, appID); len(groups) > 0 {
+		r.Groups = append(r.Groups, groups...)
+		r.Status = ""
+	}
+	return r
+}
 func (h *host) requestJumpList(name string) {
 	if h.jumpBusy || h.smoke != nil {
 		return
 	}
 	exe := h.jumpExe(name)
+	appID := h.jumpAppID(name, exe)
 	h.jumpBusy = true
 	h.state.JumpLoading = true
 	if h.jumpResults == nil {
@@ -213,7 +226,7 @@ func (h *host) requestJumpList(name string) {
 	}
 	hwnd, ch := h.hwnd, h.jumpResults
 	go func() {
-		ch <- jumpResult{App: name, Exe: exe, Snapshot: readJumpList(exe)}
+		ch <- jumpResult{App: name, Exe: exe, AppID: appID, Snapshot: readJumpList(exe, appID)}
 		pPostMessage.Call(hwnd, 0x8052, 0, 0)
 	}()
 }
@@ -221,7 +234,7 @@ func (h *host) finishJumpList() {
 	select {
 	case r := <-h.jumpResults:
 		h.jumpBusy = false
-		if h.state.Panel == "App actions" && h.state.JumpApp == r.App && h.jumpExe(r.App) == r.Exe {
+		if h.state.Panel == "App actions" && h.state.JumpApp == r.App && h.jumpExe(r.App) == r.Exe && h.jumpAppID(r.App, r.Exe) == r.AppID {
 			h.state.JumpList = r.Snapshot
 			h.state.JumpLoading = false
 		} else if h.state.Panel == "App actions" {
@@ -278,7 +291,15 @@ func (h *host) jumpAction(a string) bool {
 		if e != nil {
 			return true
 		}
-		args, e := windows.UTF16PtrFromString(item.Args)
+		arguments := item.Args
+		if item.Document != "" {
+			if item.AppID == "" || h.jumpAppID(s.JumpApp, exe) != item.AppID || !validJumpDocument(item.Document) {
+				s.JumpList.Status = "Document or app identity changed; refresh and choose again"
+				return true
+			}
+			arguments = syscall.EscapeArg(item.Document)
+		}
+		args, e := windows.UTF16PtrFromString(arguments)
 		if e != nil {
 			return true
 		}

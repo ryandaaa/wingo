@@ -9,7 +9,7 @@ import (
 	"unicode/utf16"
 )
 
-type JumpAction struct{ ID, Title, Target, Args string }
+type JumpAction struct{ ID, Title, Target, Args, Document, AppID string }
 type JumpGroup struct {
 	Title string
 	Items []JumpAction
@@ -170,4 +170,53 @@ func (s JumpSnapshot) Resolve(id string) (JumpAction, bool) {
 		}
 	}
 	return JumpAction{}, false
+}
+
+// JumpDocumentAppID accepts only a unique explicit AUMID observed for the
+// selected executable. Never infer a Shell identity from a friendly label.
+func JumpDocumentAppID(exe string, candidates []ShortcutIdentity) string {
+	id := ""
+	for _, c := range candidates {
+		if !SameJumpTarget(c.Target, exe) || c.AppID == "" {
+			continue
+		}
+		candidate := c.AppID
+		if len(candidate) > 128 || strings.HasPrefix(strings.ToLower(candidate), "wingo.internal.") {
+			return ""
+		}
+		for _, r := range candidate {
+			if r <= 32 || r == 0x7f || r == '\\' || r == '/' {
+				return ""
+			}
+		}
+		if id != "" && !strings.EqualFold(id, candidate) {
+			return ""
+		}
+		if id == "" {
+			id = candidate
+		}
+	}
+	return id
+}
+
+// Limit auto-discovered destinations to familiar local document/media types.
+// Executables, scripts, links, URL handlers and unknown file types are not
+// exposed via this adapter. Native code independently validates local paths.
+func JumpDocumentExtension(ext string) bool {
+	switch strings.ToLower(ext) {
+	case ".txt", ".md", ".pdf", ".doc", ".docx", ".odt", ".rtf", ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp", ".csv", ".epub", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".mp3", ".wav", ".flac", ".m4a", ".ogg", ".mp4", ".mkv", ".webm", ".mov", ".avi":
+		return true
+	}
+	return false
+}
+func NewJumpDocument(exe, appID, document string) (JumpAction, bool) {
+	if exe == "" || appID == "" || !JumpDocumentExtension(filepath.Ext(document)) {
+		return JumpAction{}, false
+	}
+	title := SafeJumpTitle(filepath.Base(document))
+	if title == "" {
+		return JumpAction{}, false
+	}
+	id := sha256.Sum256([]byte("document\x00" + strings.ToLower(exe) + "\x00" + strings.ToLower(appID) + "\x00" + strings.ToLower(document)))
+	return JumpAction{ID: fmt.Sprintf("%x", id[:12]), Title: title, Target: exe, Document: document, AppID: appID}, true
 }
