@@ -1,6 +1,6 @@
 # WinRust reference — core parity status
 
-WinGo is an independent native Go implementation, informed by the behavior of WinRust. Full parity is not claimed. The current scope is a useful personal desktop; broad plugin and utility coverage is secondary.
+WinGo is an independent native Go implementation, informed by the behavior of WinRust. Full parity is not claimed. The current target is functional 1:1 coverage of the reference desktop workflows while retaining WinGo’s own visual identity. Explicitly excluded utilities and system/security changes are listed below; implementation and physical acceptance remain separate.
 
 | Area | Implemented or in progress | Validation boundary |
 | --- | --- | --- |

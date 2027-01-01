@@ -28,6 +28,7 @@ func TestBatchRenamePreviewLayout(t *testing.T) {
 		t.Fatal("preview unavailable")
 	}
 	s.BatchRename.Prefix = "Holiday"
+	s.SetFocus("batch-rename")
 	s.ReducedMotion = true
 	e, err := New()
 	if err != nil {

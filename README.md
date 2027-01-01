@@ -34,7 +34,7 @@ WinGo is a personal experiment in designing that experience differently: not ano
 
 - **A thin top bar** in temporary shell mode: active application on the left, time and calendar in the center, system controls on the right.
 - **Immediate navigation:** app launcher, keyboard-driven search, local file search, app groups and a compact window switcher.
-- **Work the way you want:** Dwindle tiling, window arrangement, desktop overview and configurable shortcuts. Windows integration and physical gesture support are still being validated.
+- **Work the way you want:** Dwindle tiling, window arrangement, an actual open-window overview and configurable shortcuts. Native virtual desktops require Explorer; temporary-shell mode does not fabricate additional desktops. Physical gesture support is still being validated.
 - **Quick settings:** brightness, audio, network, Bluetooth, battery, media and supported system controls. When Windows denies access or does not support a feature, WinGo should say so.
 - **A consistent visual system:** Bloom colors, Onest typography, Lucide icons, light and dark appearances, configurable accents, and a reduced-motion option.
 
@@ -47,6 +47,10 @@ WinGo is a personal experiment in designing that experience differently: not ano
 Vertical tabs can collapse into numbered slots. A separate navigation sidebar can be resized or hidden, while file details remain available without breaking the browsing flow. Grid, list and detailed table views are also supported.
 
 Real folders open read-only by default. A disposable sandbox gives you a place to test the editor, copy/move operations, inline rename and keyboard navigation before enabling scoped changes to real data.
+
+Scoped native editing adds a numbered batch-rename preview with non-replacing file-handle operations and copy/move selection on an internal right-button drag. Streaming SHA-256 copy is also available for ordinary local files in read-only browsing. Configured OneDrive and WSL locations appear only when Windows reports their registration; they are opened on request, without a startup scan.
+
+![Files batch rename preview with four selected sample photos](docs/showcase/batch-rename.png)
 
 ---
 
@@ -79,7 +83,7 @@ Other included tools are intentionally modest:
 | :--- | :--- |
 | **photos.** | A local image viewer with zoom, pan, rotation, neighboring images and gallery views. |
 | **7-Zip Portable** | The original portable 7-Zip application handles archive browsing and extraction. ZIP creation remains available from Files. |
-| **screenshot.** | Capture a region, window or screen; copy or save the result. Experimental local recording is also included. |
+| **screenshot.** | Capture a region, window or screen; copy or save the result. Screen recording is deliberately left to dedicated tools. |
 | **clipboard.** | An optional, current-session text history that can be stopped and cleared. |
 | **task manager.** | Inspect processes and resource statistics; selected actions require confirmation. |
 | **registry editor.**, **event viewer.**, **device manager.** | Bounded system inspection utilities and Windows fallback controls. |
@@ -137,7 +141,16 @@ For native file edits, use **Edit folder…** in an eligible folder and review t
 .\WinGo.exe -brutal
 ```
 
-The launch requires an explicit native confirmation and checks for recovery readiness. The separate guarded variant (`-brutal-guarded`) also requests UAC for a temporary AutoRestartShell setting lease with a durable recovery record. It does not install WinGo as the Windows logon shell.
+The launch requires an explicit native confirmation and checks for recovery readiness. The newer staging option supports deliberate side-by-side updates and preserves a pinned recovery watcher.
+
+~~~powershell
+.\WinGo.exe -staging-guarded       # Experimental single-display staging
+.\WinGo.exe -staging-tray-guarded  # Separate opt-in ordinary-user tray host
+~~~
+
+The optional tray accepts a bounded subset of the legacy Windows notification-icon protocol; it does not bypass elevation boundaries or promise compatibility with all applications. See [staging instructions](docs/STAGING.md) before enabling it. Real tray callbacks and hot-update handoff are still awaiting ordinary-user physical tests.
+
+The separate guarded variant (`-brutal-guarded`) also requests UAC for a temporary AutoRestartShell setting lease with a durable recovery record. It does not install WinGo as the Windows logon shell.
 
 To return to Windows:
 
