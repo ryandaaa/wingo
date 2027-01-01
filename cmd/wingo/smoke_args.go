@@ -12,7 +12,7 @@ func validSmokeArgs(args []string, interaction bool) bool {
 				return false
 			}
 			sandbox = true
-		case "-dock", "-files", "-studio", "-tasks", "-calc", "-notes", "-photos", "-player", "-archives", "-capture", "-clipboard", "-disk":
+		case "-dock", "-files", "-studio", "-tasks", "-calc", "-notes", "-photos", "-archives", "-capture", "-clipboard", "-disk":
 			if surface != "" {
 				return false
 			}

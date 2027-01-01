@@ -17,7 +17,6 @@ type sliderDrag struct {
 	Active          bool
 	Live            model.LiveSliderGate
 	MediaExpected   model.MediaSession
-	PlayerExpected  uint64
 }
 
 func sliderPrefix(action string) (string, int, bool) {
@@ -26,7 +25,7 @@ func sliderPrefix(action string) (string, int, bool) {
 		return "", 0, false
 	}
 	prefix := action[:i+1]
-	if prefix != "volume:" && prefix != "brightness:" && prefix != "media:seek:" && prefix != "player:seek:" && prefix != "player:volume:" && !strings.HasPrefix(prefix, "mix:") {
+	if prefix != "volume:" && prefix != "brightness:" && prefix != "media:seek:" && !strings.HasPrefix(prefix, "mix:") {
 		return "", 0, false
 	}
 	n, err := strconv.Atoi(action[i+1:])
@@ -47,20 +46,6 @@ func (h *host) beginSlider(x, y float64) bool {
 		d.Start = h.state.Devices.Volume
 	case "brightness:":
 		d.Start = h.state.Devices.Brightness
-	case "player:seek:":
-		p := &h.state.Player
-		if p.Loading || p.Error != "" || !p.Snapshot.PositionKnown || !p.Snapshot.DurationKnown || p.Snapshot.Duration <= 0 {
-			return false
-		}
-		d.Start = int(100 * float64(p.Snapshot.Position) / float64(p.Snapshot.Duration))
-		d.PlayerExpected = p.Generation
-	case "player:volume:":
-		p := &h.state.Player
-		if p.Loading || p.Error != "" || !p.Snapshot.VolumeKnown {
-			return false
-		}
-		d.Start = int(p.Snapshot.Volume*100 + .5)
-		d.PlayerExpected = p.Generation
 	case "media:seek:":
 		d.MediaExpected = h.state.Devices.Media
 		if d.MediaExpected.Busy || !d.MediaExpected.Can("seek:0") {
@@ -111,7 +96,7 @@ func (h *host) beginSlider(x, y float64) bool {
 }
 func (h *host) setSliderPreview(v int) {
 	switch h.slider.Prefix {
-	case "volume:", "brightness:", "media:seek:", "player:seek:", "player:volume:":
+	case "volume:", "brightness:", "media:seek:":
 		// The UI previews the pointer separately from observed device state.
 	default:
 		for i, s := range h.state.Devices.AudioDetails.Sessions {
@@ -179,10 +164,6 @@ func (h *host) endSlider(x float64) bool {
 			h.requestMedia("seek:" + strconv.Itoa(v))
 		} else {
 			h.state.Status = "Player changed; seek again"
-		}
-	} else if strings.HasPrefix(d.Prefix, "player:") {
-		if h.state.Player.Generation == d.PlayerExpected {
-			h.systemAction(d.Prefix + strconv.Itoa(v))
 		}
 	} else {
 		h.systemAction(d.Prefix + strconv.Itoa(v))

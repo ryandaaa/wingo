@@ -32,7 +32,7 @@ func (h *host) launchSurface(mode string, browse string) bool {
 	return true
 }
 func (h *host) launchInternal(name string) bool {
-	if !h.state.IndependentDock() && !h.state.IndependentDesktop() && !h.state.IndependentWindow() && name != "Notes" && name != "Archives" && name != "Screenshot" && name != "Clipboard" && name != "Player" {
+	if !h.state.IndependentDock() && !h.state.IndependentDesktop() && !h.state.IndependentWindow() && name != "Notes" && name != "Archives" && name != "Screenshot" && name != "Clipboard" {
 		return false
 	}
 	mode := ""
@@ -47,8 +47,6 @@ func (h *host) launchInternal(name string) bool {
 		mode = "notes"
 	case "Photos":
 		mode = "photos"
-	case "Player":
-		mode = "player"
 	case "Calculator":
 		mode = "calc"
 	case "Files":

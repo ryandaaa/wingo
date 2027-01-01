@@ -250,9 +250,6 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case 0x0002:
-		if h.state.Window == "Player" {
-			h.closePlayerHost()
-		}
 		h.cancelArchiveExport()
 		if h.recordCtl != nil {
 			h.recordCtl.stop.Store(true)
@@ -686,7 +683,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			h.redraw(hwnd)
 			return 0
 		}
-		if len(h.state.Menu.Items) > 0 || h.state.Panel != "" || h.state.Window == "Files" || h.state.Window == "Tasks" || h.state.Window == "Devices" || h.state.Window == "Events" || h.state.Window == "Registry" || h.state.Window == "Disk" || h.state.Window == "Archive" || h.state.Window == "Clipboard" || h.state.Window == "Studio" || h.state.Window == "Calc" || h.state.Window == "Player" || h.state.NoteSpace.Active {
+		if len(h.state.Menu.Items) > 0 || h.state.Panel != "" || h.state.Window == "Files" || h.state.Window == "Tasks" || h.state.Window == "Devices" || h.state.Window == "Events" || h.state.Window == "Registry" || h.state.Window == "Disk" || h.state.Window == "Archive" || h.state.Window == "Clipboard" || h.state.Window == "Studio" || h.state.Window == "Calc" || h.state.NoteSpace.Active {
 			x, y := coords(lp)
 			p := point{int32(x), int32(y)}
 			pScreenToClient.Call(hwnd, uintptr(unsafe.Pointer(&p)))
@@ -728,8 +725,6 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 						h.state.DiskScroll = max(0, min(r.Limit, h.state.DiskScroll+delta))
 					} else if r.Path == "@calc-history" {
 						h.state.CalcHistoryScroll = max(0, min(r.Limit, h.state.CalcHistoryScroll+delta))
-					} else if r.Path == "@player-queue" {
-						h.state.Player.QueueScroll = max(0, min(r.Limit, h.state.Player.QueueScroll+delta))
 					} else if r.Path == "@notes" {
 						h.state.NoteSpace.Scroll = max(0, min(r.Limit, h.state.NoteSpace.Scroll+delta))
 					} else if r.Path == "@task-boot-samples" {
@@ -911,10 +906,6 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 					}
 				}
 			}
-			h.redraw(hwnd)
-			return 0
-		}
-		if h.state.Window == "Player" && h.playerKey(wp, held) {
 			h.redraw(hwnd)
 			return 0
 		}
@@ -1612,10 +1603,6 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.redraw(hwnd)
 		return 0
 	case 0x0113:
-		if wp == playerTickTimer {
-			h.playerTick()
-			return 0
-		}
 		if wp == noteFindTimer {
 			h.noteFindTick()
 			return 0

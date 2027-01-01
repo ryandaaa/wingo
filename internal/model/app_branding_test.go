@@ -44,3 +44,18 @@ func TestInternalAppBrandingKeepsIdentityAndExternalTitles(t *testing.T) {
 		t.Fatal("display mutation corrupted identity")
 	}
 }
+
+func TestNoBuiltInMediaPlayerAfterScopeCorrection(t *testing.T) {
+	if InternalAppTitle("Player") != "Player" {
+		t.Fatal("obsolete built-in player branding retained")
+	}
+	s := New(t.TempDir())
+	for _, a := range s.Apps {
+		if a.Name == "Player" {
+			t.Fatal("obsolete built-in player still listed")
+		}
+	}
+	if len(ChildSurfaceArgs("photo", "example.png", false, false)) != 2 {
+		t.Fatal("Photos launch changed")
+	}
+}

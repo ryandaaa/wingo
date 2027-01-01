@@ -45,7 +45,6 @@ launchers={
  "Notes.cmd":"-notes",
  "Calculator.cmd":"-calc",
  "Photos.cmd":"-photos",
- "Player.cmd":"-player",
  "Check WinGo display.cmd":"-check-display-topology",
  "Task Manager.cmd":"-tasks",
  "Capture.cmd":"-capture",
@@ -117,7 +116,7 @@ if args.brutal:
 
 """
 readme+="""Scope
-Fokus shell inti, Task Manager, Notes/Calculator/Photos/media player.
+Fokus shell inti, Task Manager, Notes/Calculator/Photos. Audio/video memakai Nada dan Tonton; kontrol media sistem tetap ada.
 Fitur yang sudah dibuat tetap tersedia; pengembangan lanjutan screen recording,
 archive, disk cleaner, admin utilities, widget/mod, debloat ditunda.
 Tidak ada login, upload, atau installer yang memodifikasi sistem.

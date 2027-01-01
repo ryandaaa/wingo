@@ -15,7 +15,7 @@ func ChildSurfaceArgs(mode, browse string, dark, sandbox bool) []string {
 	} else if mode == "files-edit" {
 		args = []string{"-files", "-edit-root", browse}
 	} else if browse != "" {
-		if mode == "photo" || mode == "note" || mode == "archive" || mode == "media" {
+		if mode == "photo" || mode == "note" || mode == "archive" {
 			args = append(args, browse)
 		} else {
 			args = append(args, "-browse", browse)

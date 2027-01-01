@@ -78,7 +78,6 @@ Other included tools are intentionally modest:
 | Tool | What it does |
 | :--- | :--- |
 | **photos.** | A local image viewer with zoom, pan, rotation, neighboring images and gallery views. |
-| **player.** | Experimental local audio/video, queue, seek and per-player volume using Windows Media Foundation; actual playback depends on installed codecs and hardware. |
 | **archives.** | Browse supported local archives and explicitly extract files. ZIP creation is available from Files. |
 | **screenshot.** | Capture a region, window or screen; copy or save the result. Experimental local recording is also included. |
 | **clipboard.** | An optional, current-session text history that can be stopped and cleared. |

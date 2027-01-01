@@ -31,19 +31,8 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     # Read-only storage mapping; no eject/removal test is run on CI disks.
     go test -v ./internal/native -run '^TestReadOnlyRemovableInventoryNative$'
     if ($LASTEXITCODE -ne 0) { throw 'Read-only storage mapping smoke failed' }
-    # Report actual native availability and silent WAV metadata, never fabricate playback.
-    go test -v -count=1 ./internal/native -run '^TestNativeMFPlayLocalSilentWave$'
-    if ($LASTEXITCODE -ne 0) { throw 'Native silent-media metadata smoke failed' }
-    $env:WINGO_TEST_NATIVE_PLAYBACK = '1'
-    go test -v -count=1 -timeout 30s ./internal/native -run '^TestNativeMFPlaySilentPlayback$'
-    Remove-Item Env:WINGO_TEST_NATIVE_PLAYBACK -ErrorAction SilentlyContinue
-    if ($LASTEXITCODE -ne 0) { throw 'Native silent playback verification failed' }
     go test -v -count=1 -timeout 25s ./internal/native -run '^TestNativeShellSurface(ExitBarrier|VerifiesDisposableChild)$'
     if ($LASTEXITCODE -ne 0) { throw 'Owned surface exit barrier verification failed' }
-    $env:WINGO_TEST_PLAYER_SMOKE = '1'
-    go test -v -count=1 -timeout 30s ./internal/native -run '^TestNativePlayerWindowSmoke$'
-    Remove-Item Env:WINGO_TEST_PLAYER_SMOKE -ErrorAction SilentlyContinue
-    if ($LASTEXITCODE -ne 0) { throw 'Player native HWND smoke failed' }
 }
 
 foreach ($backend in @('auto','gdi')) {
@@ -58,7 +47,7 @@ foreach ($backend in @('auto','gdi')) {
     $result | Format-Table
 }
 Remove-Item Env:WINGO_GDI,Env:WINGO_SMOKE_DIR -ErrorAction SilentlyContinue
-foreach ($mode in @('files','studio','dock','calc','photos','player','notes','archives','capture','clipboard')) {
+foreach ($mode in @('files','studio','dock','calc','photos','notes','archives','capture','clipboard')) {
     $env:WINGO_SMOKE_DIR = (Join-Path $PWD "dist/smoke-$mode")
     $errLog = Join-Path $PWD "dist/smoke-$mode-stderr.txt"
     $outLog = Join-Path $PWD "dist/smoke-$mode-stdout.txt"

@@ -199,15 +199,6 @@ func (h *host) systemAction(a string) bool {
 	if h.noteAction(a) {
 		return true
 	}
-	if path, ok := strings.CutPrefix(a, "player:open-file:"); ok {
-		if h.state.Window == "Files" && h.state.Explorer.Tab().Current.Selected == path && len(h.state.Explorer.SelectedPaths()) == 1 && model.IsPlayerMedia(path) {
-			h.launchSurface("media", path)
-		}
-		return true
-	}
-	if strings.HasPrefix(a, "player:") && h.playerAction(a) {
-		return true
-	}
 	if strings.HasPrefix(a, "photo:") {
 		if h.photoExtraAction(a) {
 			return true

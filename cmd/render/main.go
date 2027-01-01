@@ -982,20 +982,6 @@ func main() {
 		} else {
 			s.Photo.Apply(model.LoadPhoto(filepath.Join("internal", "assets", "wallpaper.png")))
 		}
-	case "player-empty", "player-audio", "player-video":
-		s.Window = "Player"
-		if *screen != "player-empty" {
-			s.Player.Queue = []string{filepath.Join(root, "Local recording.wav"), filepath.Join(root, "Sample clip.mp4"), filepath.Join(root, "Second recording.wav")}
-			s.Player.Index = 0
-			s.Player.QueueOpen = true
-			s.Player.Snapshot = model.PlayerSnapshot{State: model.PlayerPlaying, Known: true, Position: 54 * model.PlayerSecond, Duration: 210 * model.PlayerSecond, PositionKnown: true, DurationKnown: true, Volume: .7, VolumeKnown: true, MutedKnown: true}
-			if *screen == "player-video" {
-				s.Player.Index = 1
-				s.Player.Snapshot.VideoKnown = true
-				s.Player.Snapshot.Width = 1280
-				s.Player.Snapshot.Height = 720
-			}
-		}
 	case "calc-programmer", "calc-programmer-binary":
 		s.Window = "Calc"
 		s.CalcKey("mode:programmer")
