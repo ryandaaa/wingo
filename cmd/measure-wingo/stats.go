@@ -33,9 +33,9 @@ type identity struct {
 	Created uint64
 }
 type process struct {
-	ID                    identity
-	CPU, Private, Working uint64
-	CPUOK, MemoryOK       bool
+	ID                                     identity
+	CPU, Private, Working, PrivateResident uint64
+	CPUOK, MemoryOK, ResidentOK            bool
 }
 type group struct {
 	Processes []process
@@ -44,14 +44,14 @@ type group struct {
 	Unverified int
 }
 type measurement struct {
-	Count, Unknown, MemoryKnown, CPUKnown int
-	CPU, Private, Working                 float64
+	Count, Unknown, MemoryKnown, CPUKnown, ResidentKnown int
+	CPU, Private, Working, PrivateResident               float64
 }
 
 func summarizeGroup(old, now group, seconds float64, cores int) measurement {
 	m := measurement{Count: len(now.Processes), Unknown: now.Unverified}
-	m.CPU, m.Private, m.Working = math.NaN(), math.NaN(), math.NaN()
-	var priv, work, dt uint64
+	m.CPU, m.Private, m.Working, m.PrivateResident = math.NaN(), math.NaN(), math.NaN(), math.NaN()
+	var priv, work, resident, dt uint64
 	prev := make(map[identity]process, len(old.Processes))
 	for _, p := range old.Processes {
 		if p.CPUOK {
@@ -64,6 +64,10 @@ func summarizeGroup(old, now group, seconds float64, cores int) measurement {
 			priv += p.Private
 			work += p.Working
 		}
+		if p.ResidentOK {
+			m.ResidentKnown++
+			resident += p.PrivateResident
+		}
 		if a, ok := prev[p.ID]; ok && p.CPUOK && p.CPU >= a.CPU {
 			m.CPUKnown++
 			dt += p.CPU - a.CPU
@@ -73,6 +77,9 @@ func summarizeGroup(old, now group, seconds float64, cores int) measurement {
 	if m.Unknown == 0 && m.MemoryKnown == m.Count {
 		m.Private = float64(priv) / 1048576
 		m.Working = float64(work) / 1048576
+	}
+	if m.Unknown == 0 && m.ResidentKnown == m.Count {
+		m.PrivateResident = float64(resident) / 1048576
 	}
 	// Churn between snapshots loses final process ticks; mark these intervals unknown.
 	if m.Unknown == 0 && old.Unverified == 0 && m.CPUKnown == m.Count && len(old.Processes) == m.Count && seconds > 0 && cores > 0 {

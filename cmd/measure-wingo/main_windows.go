@@ -14,19 +14,15 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/ryandaaa/wingo/internal/winmem"
 	"golang.org/x/sys/windows"
 )
 
 var kernel = windows.NewLazySystemDLL("kernel32.dll")
-var getMem = kernel.NewProc("K32GetProcessMemoryInfo")
 var getSysTimes = kernel.NewProc("GetSystemTimes")
 
 var categories = []string{"WinGo", "Explorer", "DWM", "StartMenuExperienceHost", "ShellExperienceHost", "SearchHost", "TextInputHost", "System"}
 
-type memoryCounters struct {
-	Size, Faults                                                                                                                   uint32
-	PeakWorkingSet, WorkingSet, QuotaPeakPaged, QuotaPaged, QuotaPeakNonPaged, QuotaNonPaged, Pagefile, PeakPagefile, PrivateUsage uintptr
-}
 type snapshot struct {
 	At          time.Time
 	Groups      map[string]group
@@ -112,14 +108,13 @@ func capture(wingo, windir string, session uint32) (snapshot, error) {
 							p.CPU = filetime(pK) + filetime(pU)
 							p.CPUOK = true
 						}
-						pm := memoryCounters{Size: uint32(unsafe.Sizeof(memoryCounters{}))}
-						// PROCESS_QUERY_LIMITED_INFORMATION is supported by GetProcessMemoryInfo
-						// on Windows 10/11. Access failure remains unknown.
-						if r, _, _ := getMem.Call(uintptr(h), uintptr(unsafe.Pointer(&pm)), unsafe.Sizeof(pm)); r != 0 {
-							p.Private = uint64(pm.PrivateUsage)
-							p.Working = uint64(pm.WorkingSet)
-							p.MemoryOK = true
-						}
+						mem := winmem.ReadProcess(h)
+						p.Private = mem.PrivateCommit
+						p.Working = mem.WorkingSet
+						p.MemoryOK = mem.CommitAndWorkingSetKnown
+						p.PrivateResident = mem.PrivateWorkingSet
+						p.ResidentOK = mem.PrivateWorkingSetKnown
+
 						g.Processes = append(g.Processes, p)
 					}
 					windows.CloseHandle(h)
@@ -157,7 +152,7 @@ func formatStats(v []float64) string {
 	return fmt.Sprintf("%.3f / %.3f / %.3f (%d/%d valid)", s.Median, s.P95, s.Mean, n, len(v))
 }
 
-type series struct{ cpu, private, working, counts []float64 }
+type series struct{ cpu, private, working, resident, counts []float64 }
 
 func fail(message string) { fmt.Fprintln(os.Stderr, message); os.Exit(1) }
 
@@ -204,7 +199,7 @@ func main() {
 		fail("Cannot create local CSV.")
 	}
 	w := csv.NewWriter(f)
-	header := []string{"mode", "repeat", "sample", "elapsed_seconds", "interval_seconds", "group", "verified_processes", "unverified_candidates", "cpu_known_processes", "memory_known_processes", "cpu_percent_all_logical_cores", "private_MiB", "working_set_MiB"}
+	header := []string{"mode", "repeat", "sample", "elapsed_seconds", "interval_seconds", "group", "verified_processes", "unverified_candidates", "cpu_known_processes", "memory_known_processes", "cpu_percent_all_logical_cores", "private_MiB", "working_set_MiB", "private_working_set_known_processes", "private_working_set_MiB"}
 	if w.Write(header) != nil {
 		fail("Cannot write CSV.")
 	}
@@ -233,21 +228,23 @@ func main() {
 			for _, c := range categories {
 				m := summarizeGroup(prev.Groups[c], now.Groups[c], delta, cores)
 				count, unknown, ck, mk := strconv.Itoa(m.Count), strconv.Itoa(m.Unknown), strconv.Itoa(m.CPUKnown), strconv.Itoa(m.MemoryKnown)
+				rk := strconv.Itoa(m.ResidentKnown)
 				cv := float64(m.Count)
 				if c == "System" {
-					m.CPU, m.Private, m.Working = math.NaN(), math.NaN(), math.NaN()
+					m.CPU, m.Private, m.Working, m.PrivateResident = math.NaN(), math.NaN(), math.NaN(), math.NaN()
 					if now.SystemOK && prev.SystemOK && now.Total > prev.Total && now.Idle >= prev.Idle && now.Idle-prev.Idle <= now.Total-prev.Total {
 						m.CPU = 100 * (1 - float64(now.Idle-prev.Idle)/float64(now.Total-prev.Total))
 					}
-					count, unknown, ck, mk = "", "", "", ""
+					count, unknown, ck, mk, rk = "", "", "", "", ""
 					cv = math.NaN()
 				}
 				v := data[c]
 				v.cpu = append(v.cpu, m.CPU)
 				v.private = append(v.private, m.Private)
 				v.working = append(v.working, m.Working)
+				v.resident = append(v.resident, m.PrivateResident)
 				v.counts = append(v.counts, cv)
-				row := []string{*mode, strconv.Itoa(rep), strconv.Itoa(i), fmtNum(now.At.Sub(start).Seconds()), fmtNum(delta), c, count, unknown, ck, mk, fmtNum(m.CPU), fmtNum(m.Private), fmtNum(m.Working)}
+				row := []string{*mode, strconv.Itoa(rep), strconv.Itoa(i), fmtNum(now.At.Sub(start).Seconds()), fmtNum(delta), c, count, unknown, ck, mk, fmtNum(m.CPU), fmtNum(m.Private), fmtNum(m.Working), rk, fmtNum(m.PrivateResident)}
 				if w.Write(row) != nil {
 					fail("Cannot write CSV.")
 				}
@@ -269,10 +266,10 @@ func main() {
 		v := data[c]
 		fmt.Fprintf(&report, "%s\n  CPU %%: %s\n", c, formatStats(v.cpu))
 		if c != "System" {
-			fmt.Fprintf(&report, "  Private MiB: %s\n  Working-set MiB: %s\n  Verified process count: %s\n", formatStats(v.private), formatStats(v.working), formatStats(v.counts))
+			fmt.Fprintf(&report, "  Private commit MiB: %s\n  Working-set MiB: %s\n  Private working-set MiB: %s\n  Verified process count: %s\n", formatStats(v.private), formatStats(v.working), formatStats(v.resident), formatStats(v.counts))
 		}
 	}
-	fmt.Fprintln(&report, "\nEmpty CSV values/N/A mean unknown, not zero. CPU samples exclude churn or unverified candidates; memory sums require complete verified coverage. Short-lived processes between snapshots can be missed. Working sets may count shared pages more than once. Windows companions are reported separately; system CPU covers the whole system (including benchmark overhead).")
+	fmt.Fprintln(&report, "\nEmpty CSV values/N/A mean unknown, not zero. CPU samples exclude churn or unverified candidates; memory sums require complete verified coverage. Short-lived processes between snapshots can be missed. Full working sets may count shared pages more than once. Private working-set sums omit shared pages and are separate from private committed bytes. Windows companions are reported separately; system CPU covers the whole system (including benchmark overhead).")
 	if err = os.WriteFile(filepath.Join(dir, "report.txt"), []byte(report.String()), 0600); err != nil {
 		fail("Cannot write report. CSV is still available.")
 	}

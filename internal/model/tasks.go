@@ -14,7 +14,7 @@ type Process struct {
 	IO, Network, GPU                                float64
 	IOKnown, IOCounterKnown, NetworkKnown, GPUKnown bool
 	PID, ParentPID, Threads                         uint32
-	Memory                                          uint64
+	Memory                                          uint64 // private resident bytes; never shared working set or commit
 	MemoryKnown                                     bool
 	CPU                                             float64
 	CPUKnown                                        bool

@@ -196,6 +196,9 @@ func (c *canvas) tasks() {
 		}
 	}
 	status, refresh := "Live Windows process counters", "Refresh every 2 s"
+	if tab == "Processes" {
+		status = "Memory: private working set"
+	}
 	if s.TaskPaused {
 		refresh = "Paused"
 	}

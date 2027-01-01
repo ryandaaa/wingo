@@ -5,6 +5,7 @@ package native
 import (
 	"fmt"
 	"github.com/ryandaaa/wingo/internal/model"
+	"github.com/ryandaaa/wingo/internal/winmem"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 	"os"
@@ -34,15 +35,10 @@ var taskEnumCallback = syscall.NewCallback(func(hwnd, lparam uintptr) uintptr {
 	}
 	return 1
 })
-var pProcessMemory = kernel32.NewProc("K32GetProcessMemoryInfo")
 
 type memoryStatus struct {
 	Size, Load                                                                            uint32
 	TotalPhys, AvailPhys, TotalPage, AvailPage, TotalVirtual, AvailVirtual, AvailExtended uint64
-}
-type processMemory struct {
-	Size, Faults                                                                                                     uint32
-	PeakWorkingSet, WorkingSet, QuotaPeakPaged, QuotaPaged, QuotaPeakNonPaged, QuotaNonPaged, Pagefile, PeakPagefile uintptr
 }
 
 func ticks(f windows.Filetime) uint64 { return uint64(f.HighDateTime)<<32 | uint64(f.LowDateTime) }
@@ -74,30 +70,23 @@ func processSnapshot() model.ProcessSnapshot {
 	}
 	for i := 0; i < 8192; i++ {
 		p := model.Process{Name: windows.UTF16ToString(ent.ExeFile[:]), PID: ent.ProcessID, ParentPID: ent.ParentProcessID, Threads: ent.Threads, App: taskVisiblePIDs[ent.ProcessID]}
-		if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|0x0010, false, p.PID); err == nil {
+		if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, p.PID); err == nil {
 			var create, exit, k, u windows.Filetime
 			if windows.GetProcessTimes(h, &create, &exit, &k, &u) == nil {
 				p.Created = ticks(create)
 				p.CPUTicks = ticks(k) + ticks(u)
 			}
-			pm := processMemory{Size: uint32(unsafe.Sizeof(processMemory{}))}
-			if pProcessMemory.Find() == nil {
-				if r, _, _ := pProcessMemory.Call(uintptr(h), uintptr(unsafe.Pointer(&pm)), unsafe.Sizeof(pm)); r != 0 {
-					p.MemoryKnown = true
-					p.Memory = uint64(pm.WorkingSet)
-				}
-			}
-			readTaskIO(h, &p)
-			windows.CloseHandle(h)
-		} else if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, p.PID); err == nil {
-			var create, exit, k, u windows.Filetime
-			if windows.GetProcessTimes(h, &create, &exit, &k, &u) == nil {
-				p.Created = ticks(create)
-				p.CPUTicks = ticks(k) + ticks(u)
+			// Only private resident bytes belong in the Memory column. Never
+			// substitute total working set or private commit on older systems.
+			mem := winmem.ReadProcess(h)
+			if mem.PrivateWorkingSetKnown {
+				p.MemoryKnown = true
+				p.Memory = mem.PrivateWorkingSet
 			}
 			readTaskIO(h, &p)
 			windows.CloseHandle(h)
 		}
+
 		out.Processes = append(out.Processes, p)
 		if err := windows.Process32Next(snap, &ent); err != nil {
 			break

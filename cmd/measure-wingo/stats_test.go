@@ -39,3 +39,26 @@ func TestProcessDeltaAndCoverage(t *testing.T) {
 		t.Fatal("absent group", m)
 	}
 }
+
+func TestPrivateWorkingSetCoverage(t *testing.T) {
+	a := process{ID: identity{1, 1}, MemoryOK: true, Working: 20 << 20, Private: 30 << 20, PrivateResident: 8 << 20, ResidentOK: true}
+	b := process{ID: identity{2, 1}, MemoryOK: true, Working: 20 << 20, Private: 30 << 20, PrivateResident: 9 << 20, ResidentOK: true}
+	now := group{Processes: []process{a, b}}
+	m := summarizeGroup(group{}, now, 1, 4)
+	if m.PrivateResident != 17 || m.Working != 40 || m.Private != 60 || m.ResidentKnown != 2 {
+		t.Fatal(m)
+	}
+	now.Processes[1].ResidentOK = false
+	m = summarizeGroup(group{}, now, 1, 4)
+	if !math.IsNaN(m.PrivateResident) || m.ResidentKnown != 1 || m.Working != 40 {
+		t.Fatal("incomplete resident coverage", m)
+	}
+	now.Processes[1].ResidentOK = true
+	now.Unverified = 1
+	if m = summarizeGroup(group{}, now, 1, 4); !math.IsNaN(m.PrivateResident) {
+		t.Fatal("unverified process not omitted", m)
+	}
+	if m = summarizeGroup(group{}, group{}, 1, 4); m.PrivateResident != 0 {
+		t.Fatal("absent group", m)
+	}
+}
