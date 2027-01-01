@@ -19,8 +19,9 @@ type wallpaperRequest struct {
 }
 type wallpaperResult struct {
 	wallpaperRequest
-	image image.Image
-	err   error
+	image  image.Image
+	accent string
+	err    error
 }
 
 func (h *host) wallpaperRelevant() bool {
@@ -87,6 +88,9 @@ func (h *host) startWallpaper() {
 			result.err = errors.New("Choose an image on a local drive")
 		} else {
 			result.image, result.err = model.LoadWallpaper(r.path)
+			if result.err == nil {
+				result.accent = model.WallpaperAccent(result.image)
+			}
 		}
 		ch <- result
 		pPostMessage.Call(hwnd, 0x805d, 0, 0)
@@ -104,14 +108,22 @@ func (h *host) finishWallpaper() {
 				s.WallpaperStatus = r.err.Error()
 				if !r.chosen {
 					s.WallpaperStatus = "Image unavailable; using Bloom"
+					if s.WallpaperAccent != "" {
+						s.WallpaperAccent = ""
+						h.savePreferences("wallpaper:accent")
+					}
 				}
 			} else {
 				s.WallpaperPath = r.path
 				s.WallpaperLoadedPath = r.path
+				priorAccent := s.WallpaperAccent
 				s.WallpaperImage = r.image
+				s.WallpaperAccent = r.accent
 				if r.chosen {
 					h.savePreferences("wallpaper:set")
 					s.WallpaperStatus = "Wallpaper applied"
+				} else if priorAccent != r.accent {
+					h.savePreferences("wallpaper:accent")
 				}
 			}
 		}
@@ -136,6 +148,7 @@ func (h *host) wallpaperAction(a string) bool {
 	}
 	if a == "wallpaper:reset" {
 		h.state.WallpaperPath = ""
+		h.state.WallpaperAccent = ""
 		h.wallpaperReload()
 		h.savePreferences("wallpaper:set")
 		return true

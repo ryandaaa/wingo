@@ -26,7 +26,7 @@ func (c *canvas) explorer() {
 		c.p.Ink = "#f4f4f6"
 		c.p.Sub = "#c0c1c7"
 		c.p.Soft = "#36373b"
-		if c.s.Accent == "" || c.s.Accent == "#185243" {
+		if c.s.EffectiveAccent() == "" || c.s.EffectiveAccent() == "#185243" {
 			c.p.Primary = "#56565e"
 			c.p.Active = "#49494f"
 		}

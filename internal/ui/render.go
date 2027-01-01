@@ -22,7 +22,8 @@ import (
 type Palette struct{ Chrome, Paper, Ink, Sub, Primary, Active, Pop, Soft, Pink, Idle string }
 
 func Theme(s *model.State) Palette {
-	p := Palette{"#edf4e8", "#fcfff9", "#112e26", "#466059", s.Accent, "#cdf28e", "#d6f977", "#e2ebe1", "#d7c6ff", "#edf4e8"}
+	accent := s.EffectiveAccent()
+	p := Palette{"#edf4e8", "#fcfff9", "#112e26", "#466059", accent, "#cdf28e", "#d6f977", "#e2ebe1", "#d7c6ff", "#edf4e8"}
 	if s.Dark {
 		p.Chrome = "#292a2d"
 		p.Paper = "#202124"
@@ -31,21 +32,26 @@ func Theme(s *model.State) Palette {
 		p.Active = "#46484d"
 		p.Pop = "#d4d6d9"
 		p.Soft = "#35373b"
-		if s.Accent == "" || s.Accent == "#185243" {
+		if accent == model.DefaultBloomAccent {
 			p.Primary = "#414348"
 		}
 		p.Idle = p.Chrome
 	}
-	// Bloom's approved light palette stays intact; dark surfaces are neutral.
-	// Other selected accents derive their active and filled-control tones
-	// from the same hue instead of leaving green highlights unchanged.
-	if s.Accent != "" && s.Accent != "#185243" {
+	// Keep the approved Bloom preset unchanged; other light presets and
+	// wallpaper hues generate tonal surfaces, not just changed buttons.
+	if accent != model.DefaultBloomAccent {
 		if s.Dark {
-			p.Active = blendColor(s.Accent, "#ffffff", .18)
-			p.Pop = blendColor(s.Accent, "#ffffff", .65)
+			p.Active = blendColor(accent, "#ffffff", .18)
+			p.Pop = blendColor(accent, "#ffffff", .65)
 		} else {
-			p.Active = blendColor(s.Accent, "#ffffff", .73)
-			p.Pop = blendColor(s.Accent, "#ffffff", .64)
+			p.Chrome = blendColor(accent, "#ffffff", .91)
+			p.Paper = blendColor(accent, "#ffffff", .975)
+			p.Ink = blendColor(accent, "#16191d", .71)
+			p.Sub = blendColor(accent, "#45505b", .64)
+			p.Soft = blendColor(accent, "#ffffff", .85)
+			p.Active = blendColor(accent, "#ffffff", .73)
+			p.Pop = blendColor(accent, "#ffffff", .64)
+			p.Idle = p.Chrome
 		}
 	}
 	switch s.Tone {
@@ -809,7 +815,7 @@ func (c *canvas) contextMenu() {
 		c.p = utilityPalette(photoPalette(c.s.Dark), c.s)
 	case "Calc":
 		v := calculatorColors(c.s.Dark)
-		accent := utilityTint(v.accent, c.s.Accent)
+		accent := utilityTint(v.accent, c.s.EffectiveAccent())
 		c.p = Palette{Chrome: v.frame, Paper: v.paper, Ink: v.ink, Sub: v.sub, Soft: v.soft, Active: accent, Primary: accent, Pop: accent}
 	}
 	defer func() { c.p = old }()

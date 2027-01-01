@@ -25,7 +25,7 @@ func (c *canvas) searchBar(r model.Rect) {
 		// Keep the focus indication on the outer capsule, not a second
 		// rectangular text field inside it.
 		ring := c.p.Pop
-		if c.s.Accent == "#185243" && !c.s.Dark {
+		if c.s.EffectiveAccent() == "#185243" && !c.s.Dark {
 			ring = "#cdf28e"
 		}
 		c.stroke(r.X+1, r.Y+1, r.W-2, r.H-2, (r.H-2)/2, ring)

@@ -27,9 +27,9 @@ func utilityTint(role, accent string) string {
 	return accent
 }
 func utilityPalette(p Palette, s *model.State) Palette {
-	p.Active = utilityTint(p.Active, s.Accent)
-	p.Primary = utilityTint(p.Primary, s.Accent)
-	p.Pop = utilityTint(p.Pop, s.Accent)
+	p.Active = utilityTint(p.Active, s.EffectiveAccent())
+	p.Primary = utilityTint(p.Primary, s.EffectiveAccent())
+	p.Pop = utilityTint(p.Pop, s.EffectiveAccent())
 	return p
 }
 func utilityAccentContrast(fill string) string {
@@ -49,7 +49,7 @@ func utilityAccentContrast(fill string) string {
 	return "#ffffff"
 }
 func utilityOn(original string, s *model.State, fill string) string {
-	if s.Accent == "" || s.Accent == utilityLavenderAccent {
+	if s.EffectiveAccent() == "" || s.EffectiveAccent() == utilityLavenderAccent {
 		return original
 	}
 	return utilityAccentContrast(fill)

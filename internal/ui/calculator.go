@@ -20,10 +20,10 @@ func calculatorColors(dark bool) calcColors {
 }
 func (c *canvas) calculator() {
 	p := calculatorColors(c.s.Dark)
-	p.accent = utilityTint(p.accent, c.s.Accent)
+	p.accent = utilityTint(p.accent, c.s.EffectiveAccent())
 	p.on = utilityOn(p.on, c.s, p.accent)
-	if c.s.Accent != utilityLavenderAccent && c.s.Accent != "" {
-		p.display = utilityTint(p.display, c.s.Accent)
+	if c.s.EffectiveAccent() != utilityLavenderAccent && c.s.EffectiveAccent() != "" {
+		p.display = utilityTint(p.display, c.s.EffectiveAccent())
 		p.displayInk = utilityAccentContrast(p.display)
 		p.op = blendColor(p.key, p.accent, .22)
 		p.fn = blendColor(p.key, p.accent, .10)

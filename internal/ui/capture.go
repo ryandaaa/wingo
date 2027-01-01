@@ -122,7 +122,7 @@ func (c *canvas) captureOverlay(r model.Rect) {
 			c.rr(r.X+(r.W-250)/2, r.Y+r.H/2-20, 250, 40, 22, c.p.Chrome)
 			c.opticalCentered(prompt, r.X+r.W/2, r.Y+r.H/2, 13, 400, c.p.Ink)
 		} else {
-			c.stroke(q.X, q.Y, q.W, q.H, map[bool]float64{true: 12, false: 0}[v.Mode == "Window"], utilityTint("#e0ceff", c.s.Accent))
+			c.stroke(q.X, q.Y, q.W, q.H, map[bool]float64{true: 12, false: 0}[v.Mode == "Window"], utilityTint("#e0ceff", c.s.EffectiveAccent()))
 			label := fmt.Sprintf("%d × %d", sel.Dx(), sel.Dy())
 			lw := c.measure(label, 12, 530) + 20
 			ly := q.Y - 42
@@ -146,8 +146,8 @@ func (c *canvas) captureOverlay(r model.Rect) {
 					code string
 					x, y float64
 				}{{"nw", q.X, q.Y}, {"n", q.X + q.W/2, q.Y}, {"ne", q.Right(), q.Y}, {"w", q.X, q.Y + q.H/2}, {"e", q.Right(), q.Y + q.H/2}, {"sw", q.X, q.Bottom()}, {"s", q.X + q.W/2, q.Bottom()}, {"se", q.Right(), q.Bottom()}} {
-					c.rr(p.x-6, p.y-6, 12, 12, 4, utilityTint("#eadcff", c.s.Accent))
-					c.stroke(p.x-6, p.y-6, 12, 12, 4, utilityTint("#9c87ba", c.s.Accent))
+					c.rr(p.x-6, p.y-6, 12, 12, 4, utilityTint("#eadcff", c.s.EffectiveAccent()))
+					c.stroke(p.x-6, p.y-6, 12, 12, 4, utilityTint("#9c87ba", c.s.EffectiveAccent()))
 					c.hit(model.Rect{X: p.x - 10, Y: p.y - 10, W: 20, H: 20}, "capture:handle:"+p.code, "Resize "+p.code)
 				}
 			}

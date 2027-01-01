@@ -37,6 +37,8 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     # Read-only storage mapping; no eject/removal test is run on CI disks.
     go test -v ./internal/native -run '^TestReadOnlyRemovableInventoryNative$'
     if ($LASTEXITCODE -ne 0) { throw 'Read-only storage mapping smoke failed' }
+    go test -v -count=1 -timeout 50s ./internal/native -run '^TestNativeStagingOrdinaryTokenFixture$'
+    if ($LASTEXITCODE -ne 0) { throw 'Staging ordinary-token fixture failed' }
     go test -v -count=1 -timeout 25s ./internal/native -run '^TestNativeShellSurface(ExitBarrier|VerifiesDisposableChild)$'
     if ($LASTEXITCODE -ne 0) { throw 'Owned surface exit barrier verification failed' }
 }

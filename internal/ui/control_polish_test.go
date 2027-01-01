@@ -61,8 +61,11 @@ func TestAccentChangesActiveAndSliderTones(t *testing.T) {
 			if p.Primary != a || p.Active == old.Active || p.Pop == old.Pop {
 				t.Fatal(a, p)
 			}
-			if p.Chrome != old.Chrome || p.Paper != old.Paper {
-				t.Fatal("Bloom base changed", a)
+			if dark && (p.Chrome != old.Chrome || p.Paper != old.Paper) {
+				t.Fatal("dark base changed", a)
+			}
+			if !dark && (p.Chrome == old.Chrome || p.Paper == old.Paper) {
+				t.Fatal("light theme remains green", a)
 			}
 		}
 	}

@@ -41,23 +41,49 @@ func (c *canvas) studio() {
 	}
 	rows := []row{
 		{53, func(y float64) { c.txt("Appearance", x, y+28, 29, 750, c.p.Ink) }},
-		{87, func(y float64) {
+		{func() float64 {
+			if w < 300 {
+				return 135
+			}
+			return 101
+		}(), func(y float64) {
 			c.txt("Accent color", x, y+15, 17, 750, c.p.Ink)
-			step := min(58., w/5)
-			size := min(48., step-7)
-			for i, col := range []string{"#185243", "#4233a0", "#853468", "#a23f1a", "#24272d"} {
-				xx := x + float64(i)*step
-				finish := c.beginPress(model.Rect{X: xx, Y: y + 28, W: size, H: size}, "accent:"+col)
+			autoY, autoX := y-3, x+w-144
+			presetY := y + 30
+			if w < 300 {
+				autoY, autoX = y+23, x
+				presetY = y + 65
+			}
+			auto := model.Rect{X: autoX, Y: autoY, W: min(144, w), H: 32}
+			fill := c.p.Soft
+			if c.s.AccentMode == model.WallpaperAccentMode {
+				fill = c.p.Active
+			}
+			c.bloomAction(auto, "accent:auto", "Auto wallpaper", "image", fill, c.p.Ink)
+			presets := []struct{ name, color string }{
+				{"Bloom", "#185243"}, {"Ocean", "#245d85"}, {"Iris", "#4233a0"}, {"Berry", "#853468"}, {"Ember", "#a23f1a"}, {"Graphite", "#24272d"},
+			}
+			step := min(64., w/float64(len(presets)))
+			size := min(46., max(18., step-7))
+			for i, v := range presets {
+				xx := x + float64(i)*step + (step-size)/2
+				q := model.Rect{X: xx, Y: presetY, W: size, H: size}
+				finish := c.beginPress(q, "accent:"+v.color)
+				selected := c.s.AccentMode != model.WallpaperAccentMode && v.color == c.s.Accent
 				rad := size / 2
-				if col == c.s.Accent {
+				if selected {
 					rad = 10
 				}
-				c.rr(xx, y+28, size, size, rad, col)
-				if col == c.s.Accent {
-					c.icon("check", xx+(size-20)/2, y+28+(size-20)/2, 20, "#fcfff9")
+				c.rr(q.X, q.Y, q.W, q.H, rad, v.color)
+				if selected {
+					sz := min(20., size*.55)
+					c.icon("check", q.X+(size-sz)/2, q.Y+(size-sz)/2, sz, "#fcfff9")
 				}
 				finish()
-				c.hit(model.Rect{X: xx, Y: y + 28, W: size, H: size}, "accent:"+col, col)
+				c.hit(q, "accent:"+v.color, v.name)
+				if step >= 43 {
+					c.opticalCentered(c.ellipsis(v.name, step-4, 11, 500), q.X+size/2, q.Bottom()+11, 11, 500, c.p.Sub)
+				}
 			}
 		}},
 	}

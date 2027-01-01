@@ -8,28 +8,29 @@ import (
 )
 
 type Preferences struct {
-	FilesSidebarWidth  float64
-	FilesSidebarHidden bool
-	FilesTabRailMode   string
-	Dark               bool
-	ReducedMotion      bool
-	DockAlwaysVisible  bool
-	Accent             string
-	Tone               string
-	Pinned             []string
-	DockPinned         []string
-	QuickTiles         []string
-	FolderPins         []string
-	PhotoFavorites     []string
-	ShortcutOverrides  map[string]ShortcutChord
-	EmojiRecent        []string
-	DesktopPositions   map[string]DesktopCell
-	DesktopIconsHidden bool
-	WallpaperPath      string
+	FilesSidebarWidth           float64
+	FilesSidebarHidden          bool
+	FilesTabRailMode            string
+	Dark                        bool
+	ReducedMotion               bool
+	DockAlwaysVisible           bool
+	Accent                      string
+	AccentMode, WallpaperAccent string
+	Tone                        string
+	Pinned                      []string
+	DockPinned                  []string
+	QuickTiles                  []string
+	FolderPins                  []string
+	PhotoFavorites              []string
+	ShortcutOverrides           map[string]ShortcutChord
+	EmojiRecent                 []string
+	DesktopPositions            map[string]DesktopCell
+	DesktopIconsHidden          bool
+	WallpaperPath               string
 }
 
 func (s *State) Preferences() Preferences {
-	return Preferences{WallpaperPath: CleanWallpaperPath(s.WallpaperPath), EmojiRecent: CleanEmojiRecent(s.Emoji.Recent), ShortcutOverrides: CleanShortcutChords(s.ShortcutOverrides), PhotoFavorites: CleanPhotoPaths(s.Photo.Favorites, 128), DesktopPositions: CleanDesktopCells(s.DesktopPositions), DesktopIconsHidden: s.DesktopIconsHidden, FolderPins: append([]string{}, s.FolderPins...), FilesSidebarWidth: s.FilesSidebarWidth, FilesSidebarHidden: s.FilesSidebarHidden, FilesTabRailMode: CleanFilesTabRailMode(s.FilesTabRailMode), QuickTiles: append([]string{}, s.QuickTiles...), Dark: s.Dark, ReducedMotion: s.ReducedMotion, DockAlwaysVisible: s.DockAlwaysVisible, Accent: s.Accent, Tone: s.Tone, Pinned: append([]string(nil), s.Pinned...), DockPinned: append([]string(nil), s.DockPinned...)}
+	return Preferences{WallpaperPath: CleanWallpaperPath(s.WallpaperPath), EmojiRecent: CleanEmojiRecent(s.Emoji.Recent), ShortcutOverrides: CleanShortcutChords(s.ShortcutOverrides), PhotoFavorites: CleanPhotoPaths(s.Photo.Favorites, 128), DesktopPositions: CleanDesktopCells(s.DesktopPositions), DesktopIconsHidden: s.DesktopIconsHidden, FolderPins: append([]string{}, s.FolderPins...), FilesSidebarWidth: s.FilesSidebarWidth, FilesSidebarHidden: s.FilesSidebarHidden, FilesTabRailMode: CleanFilesTabRailMode(s.FilesTabRailMode), QuickTiles: append([]string{}, s.QuickTiles...), Dark: s.Dark, ReducedMotion: s.ReducedMotion, DockAlwaysVisible: s.DockAlwaysVisible, Accent: s.Accent, AccentMode: s.AccentMode, WallpaperAccent: s.WallpaperAccent, Tone: s.Tone, Pinned: append([]string(nil), s.Pinned...), DockPinned: append([]string(nil), s.DockPinned...)}
 }
 func (s *State) ApplyPreferences(p Preferences) {
 	if p.DesktopPositions != nil {
@@ -60,6 +61,14 @@ func (s *State) ApplyPreferences(p Preferences) {
 	s.DockAlwaysVisible = p.DockAlwaysVisible
 	if validColor(p.Accent) {
 		s.Accent = p.Accent
+	}
+	s.AccentMode = ""
+	if p.AccentMode == WallpaperAccentMode {
+		s.AccentMode = p.AccentMode
+	}
+	s.WallpaperAccent = ""
+	if s.WallpaperPath != "" && validColor(p.WallpaperAccent) {
+		s.WallpaperAccent = p.WallpaperAccent
 	}
 	switch p.Tone {
 	case "Tray", "Mist", "Pine", "Stone", "Original":
@@ -100,33 +109,84 @@ func LoadPreferences(path string) (Preferences, error) {
 		return p, os.ErrInvalid
 	}
 	err = json.Unmarshal(b, &p)
+	if err == nil {
+		// Earlier utility processes remain open during a Staging handoff.
+		// Their older preference struct can discard new JSON fields when
+		// saving an unrelated setting. Recover the color choice only when
+		// those fields are absent, never when a new build chose manual.
+		var keys map[string]json.RawMessage
+		if json.Unmarshal(b, &keys) == nil {
+			if _, present := keys["AccentMode"]; !present {
+				if state, e := loadAccentCompanion(path); e == nil && state.Accent == p.Accent {
+					p.AccentMode = state.Mode
+					if state.WallpaperPath == p.WallpaperPath {
+						p.WallpaperAccent = state.Seed
+					}
+				}
+			}
+		}
+	}
 	return p, err
+}
+
+type accentCompanion struct {
+	Accent, Mode, WallpaperPath, Seed string
+}
+
+func themeCompanionPath(path string) string { return path + ".accent" }
+func loadAccentCompanion(path string) (accentCompanion, error) {
+	var a accentCompanion
+	b, e := os.ReadFile(themeCompanionPath(path))
+	if e != nil {
+		return a, e
+	}
+	if len(b) > 4096 {
+		return a, os.ErrInvalid
+	}
+	e = json.Unmarshal(b, &a)
+	return a, e
 }
 func SavePreferences(path string, p Preferences) error {
 	b, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(path)
-	if err = os.MkdirAll(dir, 0700); err != nil {
-		return err
+	// Write the tiny side-car only when it is needed or changes. Older
+	// WinGo processes never touch it, so staged utilities cannot drop Auto.
+	a := accentCompanion{Accent: p.Accent, Mode: p.AccentMode, WallpaperPath: p.WallpaperPath, Seed: p.WallpaperAccent}
+	prior, e := loadAccentCompanion(path)
+	if (e == nil && prior != a) || (e != nil && (a.Mode != "" || a.Seed != "")) {
+		raw, e := json.Marshal(a)
+		if e != nil {
+			return e
+		}
+		if e = writePrefsAtomic(themeCompanionPath(path), raw); e != nil {
+			return e
+		}
 	}
-	f, err := os.CreateTemp(dir, ".settings-")
-	if err != nil {
-		return err
+	return writePrefsAtomic(path, b)
+}
+func writePrefsAtomic(path string, b []byte) error {
+	dir := filepath.Dir(path)
+	if e := os.MkdirAll(dir, 0700); e != nil {
+		return e
+	}
+	f, e := os.CreateTemp(dir, ".settings-")
+	if e != nil {
+		return e
 	}
 	tmp := f.Name()
 	defer os.Remove(tmp)
-	if _, err = f.Write(b); err != nil {
+	if _, e = f.Write(b); e != nil {
 		f.Close()
-		return err
+		return e
 	}
-	if err = f.Sync(); err != nil {
+	if e = f.Sync(); e != nil {
 		f.Close()
-		return err
+		return e
 	}
-	if err = f.Close(); err != nil {
-		return err
+	if e = f.Close(); e != nil {
+		return e
 	}
 	return os.Rename(tmp, path)
 }
@@ -159,6 +219,17 @@ func MergePreferences(base, desired Preferences, action string) Preferences {
 		base.PhotoFavorites = CleanPhotoPaths(mergePin(base.PhotoFavorites, desired.PhotoFavorites, strings.TrimPrefix(action, "photo:favorite:")), 128)
 	case action == "wallpaper:set":
 		base.WallpaperPath = CleanWallpaperPath(desired.WallpaperPath)
+		base.WallpaperAccent = ""
+		if base.WallpaperPath != "" && validColor(desired.WallpaperAccent) {
+			base.WallpaperAccent = desired.WallpaperAccent
+		}
+	case action == "wallpaper:accent":
+		if CleanWallpaperPath(base.WallpaperPath) == CleanWallpaperPath(desired.WallpaperPath) {
+			base.WallpaperAccent = ""
+			if base.WallpaperPath != "" && validColor(desired.WallpaperAccent) {
+				base.WallpaperAccent = desired.WallpaperAccent
+			}
+		}
 	case action == "theme":
 		base.Dark = desired.Dark
 	case action == "motion":
@@ -169,6 +240,10 @@ func MergePreferences(base, desired Preferences, action string) Preferences {
 		base.Tone = desired.Tone
 	case strings.HasPrefix(action, "accent:"):
 		base.Accent = desired.Accent
+		base.AccentMode = desired.AccentMode
+		if base.WallpaperPath == desired.WallpaperPath && validColor(desired.WallpaperAccent) {
+			base.WallpaperAccent = desired.WallpaperAccent
+		}
 	case strings.HasPrefix(action, "pin:"):
 		base.Pinned = mergePin(base.Pinned, desired.Pinned, strings.TrimPrefix(action, "pin:"))
 	case strings.HasPrefix(action, "dockpin:"):

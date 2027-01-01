@@ -216,7 +216,7 @@ type State struct {
 	NativeIcons                                                                                               map[string]image.Image
 	Running                                                                                                   map[string]bool
 	Dark, ReducedMotion                                                                                       bool
-	Accent, Tone                                                                                              string
+	Accent, Tone, AccentMode, WallpaperAccent                                                                 string
 	Panel, Window, Focus, Query, Status                                                                       string
 	Apps                                                                                                      []App
 	AppsLoading                                                                                               bool
@@ -505,7 +505,7 @@ func (s *State) Act(a string) {
 	case "dock-autohide":
 		s.DockAlwaysVisible = !s.DockAlwaysVisible
 	case "accent":
-		s.Accent = arg
+		s.SetAccent(arg)
 	case "tone":
 		s.Tone = arg
 	case "focus":

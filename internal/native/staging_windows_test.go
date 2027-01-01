@@ -3,9 +3,13 @@
 package native
 
 import (
+	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -269,4 +273,47 @@ type stagingGuardFixture struct {
 
 func (f stagingGuardFixture) state() model.State {
 	return model.State{Surface: model.SurfaceDock, OverlayBrutal: true, OverlayParent: f.Parent, OverlayStarted: f.Started, OverlayStop: f.Stop, OverlayReady: f.Ready, OverlayArm: f.Arm, OverlayBeat: f.Beat, OverlayRunReady: f.RunReady, OverlayTopBarHidden: f.Hidden, StagingSession: f.Session, StagingGenerationStop: f.GenerationStop}
+}
+
+// Hosted runner may be elevated. If it has a linked *limited* token, run
+// the disposable fixtures under that existing ordinary token instead of
+// weakening the verifier. No token permission increases, registry changes,
+// Explorer manipulation, or new accounts.
+func TestNativeStagingOrdinaryTokenFixture(t *testing.T) {
+	if os.Getenv("GITHUB_ACTIONS") != "true" || !windows.GetCurrentProcessToken().IsElevated() {
+		t.Skip("only elevated hosted runner needs this optional fixture")
+	}
+	token, e := windows.GetCurrentProcessToken().GetLinkedToken()
+	if e != nil {
+		t.Skipf("no linked ordinary token: %v", e)
+	}
+	defer token.Close()
+	if token.IsElevated() {
+		t.Skip("linked token not ordinary")
+	}
+	exe, e := os.Executable()
+	if e != nil {
+		t.Fatal(e)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^(TestNativeStagingSideBySideHandoff|TestNativeStagingGuardGenerationStop)$", "-test.v")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Token: syscall.Token(token)}
+	// Creating a process using the limited token may be disallowed by the
+	// hosted runner's policy. That is an honest skip, not an authentication bypass.
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	if e = cmd.Start(); e != nil {
+		t.Skipf("runner cannot start linked ordinary token: %v", e)
+	}
+	if e = cmd.Wait(); e != nil {
+		t.Fatalf("ordinary-token staging fixtures failed: %v %s", e, out.String())
+	}
+	// Explicitly running exact tests from the non-elevated token also covers
+	// the verifier's real child/creation identity and generation-stop paths.
+	if !strings.Contains(out.String(), "--- PASS: TestNativeStagingSideBySideHandoff") || !strings.Contains(out.String(), "--- PASS: TestNativeStagingGuardGenerationStop") {
+		t.Fatalf("ordinary-token tests were not both executed: %s", out.String())
+	}
+	t.Log(out.String())
 }

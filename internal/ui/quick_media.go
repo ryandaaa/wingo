@@ -23,9 +23,9 @@ func (c *canvas) quickMedia(r model.Rect) {
 	if c.s.Dark {
 		buttonFill = "#34353a"
 	}
-	if c.s.Accent != "" && c.s.Accent != "#185243" {
-		fill = blendColor(c.s.Accent, "#ffffff", .70)
-		buttonFill = c.s.Accent
+	if c.s.EffectiveAccent() != "" && c.s.EffectiveAccent() != "#185243" {
+		fill = blendColor(c.s.EffectiveAccent(), "#ffffff", .70)
+		buttonFill = c.s.EffectiveAccent()
 	}
 	const ink = "#102f28"
 	const subInk = "#465850"
