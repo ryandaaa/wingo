@@ -15,15 +15,24 @@ func TestWorkspaceAndPreviewControlsDPI(t *testing.T) {
 	s.NativeMode = true
 	s.Surface = model.SurfaceDock
 	rows := []model.WorkspaceWindow{{Ref: model.WindowRef{ID: 1, Token: "000000000000000000000001", Title: "Window one"}, Current: true, Desktop: "a"}, {Ref: model.WindowRef{ID: 2, Token: "000000000000000000000002", Title: "Window two"}, Desktop: "b"}}
-	s.SetWorkspaceSnapshot(model.WorkspaceSnapshot{Available: true, Groups: model.GroupWorkspaces(rows)})
+	s.SetWorkspaceSnapshot(model.WorkspaceSnapshot{Available: true, RegistryOrdered: true, Groups: model.GroupWorkspaces(rows)})
 	s.WorkspaceSelected = rows[0].Ref.ActionID()
 	s.WorkspaceTarget = "b"
 	for _, scale := range []float64{1, 1.25, 1.5} {
 		s.Panel = "Workspaces"
 		f := e.Render(s, 1366, 768, scale)
-		sameControlY(t, f, "workspace:previous", "workspace:next")
-		sameControlY(t, f, "workspace:new", "workspace:close-ask")
-		sameControlY(t, f, "workspace:refresh", "workspace:move")
+		sameControlY(t, f, "workspace:new", "workspace:refresh")
+		sameControlY(t, f, "workspace:close-ask", "workspace:move-mode")
+		hitRect(t, f, "workspace:switch:b")
+		s.BrutalActive = true
+		f = e.Render(s, 1366, 768, scale)
+		for _, h := range f.Hits {
+			if h.Action == "workspace:new" || h.Action == "workspace:switch:b" {
+				t.Fatal("unavailable workspace action exposed")
+			}
+		}
+		hitRect(t, f, "shell:return")
+		s.BrutalActive = false
 		s.Panel = "Windows"
 		s.GroupPreview = true
 		s.GroupName = "Files"
@@ -85,9 +94,10 @@ func TestRegistryWorkspaceEmptyTargetDPI(t *testing.T) {
 	s.SetWorkspaceSnapshot(model.WorkspaceSnapshot{Available: true, RegistryOrdered: true, CurrentDesktop: b, Groups: groups})
 	s.WorkspaceSelected = row.Ref.ActionID()
 	s.WorkspaceTarget = a
+	s.WorkspaceMoveMode = true
 	for _, scale := range []float64{1, 1.25, 1.5} {
 		f := e.Render(s, 1366, 768, scale)
-		sameControlY(t, f, "workspace:refresh", "workspace:move")
+		sameControlY(t, f, "workspace:cancel-move", "workspace:move")
 		var found bool
 		for _, hit := range f.Hits {
 			if hit.Action == "workspace:target:"+a && hit.Rect.W > 0 && hit.Rect.H > 0 {

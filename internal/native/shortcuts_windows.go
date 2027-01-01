@@ -33,7 +33,6 @@ var winGoHotkeys = []hotkeyDefinition{
 	{"Clipboard", "clipboard", []hotkeyChoice{{"Win + V", hkWin, 'V'}, {"Ctrl + Alt + V", hkCtrl | hkAlt, 'V'}}},
 	{"Task Manager", "tasks", []hotkeyChoice{{"Ctrl + Shift + Esc", hkCtrl | hkShift, 0x1b}, {"Ctrl + Alt + T", hkCtrl | hkAlt, 'T'}}},
 	{"Emoji", "emoji", []hotkeyChoice{{"Win + .", hkWin, 0xbe}, {"Ctrl + Alt + .", hkCtrl | hkAlt, 0xbe}}},
-	{"Screen recording", "record-capture", []hotkeyChoice{{"Win + Shift + R", hkWin | hkShift, 'R'}, {"Ctrl + Alt + Shift + R", hkCtrl | hkAlt | hkShift, 'R'}}},
 	{"Show desktop", "show-desktop", []hotkeyChoice{{"Win + D", hkWin, 'D'}, {"Ctrl + Alt + D", hkCtrl | hkAlt, 'D'}}},
 	{"Close window", "close-window", []hotkeyChoice{{"Win + Q", hkWin, 'Q'}, {"Ctrl + Alt + Q", hkCtrl | hkAlt, 'Q'}}},
 }
@@ -191,10 +190,6 @@ func (h *host) onShortcut(id uintptr) {
 	case "emoji":
 		h.openEmoji()
 		pSetForeground.Call(h.hwnd)
-	case "record-capture":
-		if !stopExistingRecording() {
-			h.launchSurface(a, "")
-		}
 	case "show-desktop":
 		h.showDesktopAction()
 	case "close-window":

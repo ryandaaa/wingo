@@ -140,6 +140,8 @@ type host struct {
 	captureArea                                          rect
 	captureConfirm                                       bool
 	captureDirectStart                                   bool
+	captureChildPID                                      uint32
+	captureChildIdentity                                 windowProcessIdentity
 	captureToastDeadline                                 time.Time
 	captureToastDuration                                 time.Duration
 	captureToastLast                                     time.Time

@@ -64,7 +64,7 @@ func main() {
 	windowMonitor := flag.String("window-monitor-device", "", "preferred display for an independent WinGo app")
 	clipboard := flag.Bool("clipboard", false, "open opt-in in-memory clipboard session utility")
 	capture := flag.Bool("capture", false, "open independent capture utility")
-	recordCapture := flag.Bool("record-capture", false, "open capture utility in recording selection mode")
+	recordCapture := flag.Bool("record-capture", false, "legacy capture flag (screenshots only)")
 	calc := flag.Bool("calc", false, "open independent WinGo Calculator")
 	archives := flag.Bool("archives", false, "open independent archive browser")
 	archive := flag.String("archive", "", "browse a supported archive")
@@ -385,7 +385,6 @@ func main() {
 	case *capture:
 		s.Surface = model.SurfaceWindow
 		s.Window = "Capture"
-		s.Capture.Recording.Mode = *recordCapture
 	case *calc:
 		s.Surface = model.SurfaceWindow
 		s.Window = "Calc"

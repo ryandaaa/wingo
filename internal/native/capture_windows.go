@@ -681,3 +681,18 @@ func (h *host) captureFailure(message string) {
 	pNoteMessage.Call(0, uintptr(unsafe.Pointer(body)), uintptr(unsafe.Pointer(title)), 0x10)
 	pPostMessage.Call(h.hwnd, 0x0010, 0, 0)
 }
+
+// Keep the actual panel open during activation of the exact Capture child
+// launched by this dock. Other foreground transfers retain existing outside
+// dismissal; a recycled PID cannot impersonate the screenshot session.
+func (h *host) captureChildActivation(hwnd uintptr) bool {
+	if hwnd == 0 || h.captureChildPID == 0 || h.captureChildIdentity.Started == 0 {
+		return false
+	}
+	var pid uint32
+	if tid, _, _ := pWindowPID.Call(hwnd, uintptr(unsafe.Pointer(&pid))); tid == 0 || pid != h.captureChildPID {
+		return false
+	}
+	live := processWindowIdentity(pid)
+	return live.Started == h.captureChildIdentity.Started && strings.EqualFold(live.Path, h.captureChildIdentity.Path)
+}

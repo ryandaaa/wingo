@@ -72,6 +72,9 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			}
 		}
 		if h.state.IndependentDock() && wp&0xffff == 0 && (h.state.Panel != "" || len(h.state.Menu.Items) > 0) {
+			if h.captureChildActivation(lp) {
+				break
+			}
 			if h.startFocusAcquiring && h.state.IsSearchPanel() {
 				break
 			}
@@ -732,6 +735,8 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 						h.state.JumpScroll = max(0, min(r.Limit, h.state.JumpScroll+delta))
 					} else if r.Path == "@workspaces" {
 						h.state.WorkspaceScroll = max(0, min(r.Limit, h.state.WorkspaceScroll+delta))
+					} else if r.Path == "@workspaces-windows" {
+						h.state.WorkspaceWindowScroll = max(0, min(r.Limit, h.state.WorkspaceWindowScroll+delta))
 					} else if r.Path == "@tiling" {
 						h.state.TilingScroll = max(0, min(r.Limit, h.state.TilingScroll+delta))
 					} else if r.Path == "@disk" {

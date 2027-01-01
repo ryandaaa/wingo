@@ -24,10 +24,17 @@ func (h *host) launchSurface(mode string, browse string) bool {
 		h.state.Status = fmt.Sprintf("Could not open WinGo %s: %v", mode, err)
 		return true
 	}
+	if mode == "capture" && h.state.IndependentDock() {
+		// The Capture child freezes the desktop before it shows its HWND.
+		// Preserve the actual open pane so that image includes it.
+		h.captureChildPID = uint32(cmd.Process.Pid)
+		h.captureChildIdentity = processWindowIdentity(h.captureChildPID)
+	} else {
+		h.state.Panel = ""
+		h.state.Focus = ""
+		h.state.Menu.Items = nil
+	}
 	_ = cmd.Process.Release()
-	h.state.Panel = ""
-	h.state.Focus = ""
-	h.state.Menu.Items = nil
 	h.state.Status = ""
 	return true
 }

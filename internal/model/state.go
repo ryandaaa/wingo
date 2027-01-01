@@ -107,6 +107,8 @@ type State struct {
 	WorkspaceLoading, WorkspaceClosing                                                                        bool
 	WorkspaceSelected, WorkspaceTarget, WorkspaceStatus                                                       string
 	WorkspaceScroll                                                                                           int
+	WorkspaceWindowScroll                                                                                     int
+	WorkspaceMoveMode                                                                                         bool
 	Packing                                                                                                   bool
 	PreviewMax                                                                                                bool
 	CalcInput, CalcResult, CalcError                                                                          string

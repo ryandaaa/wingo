@@ -6,7 +6,7 @@ package model
 func ChildSurfaceArgs(mode, browse string, dark, sandbox bool) []string {
 	args := []string{"-" + mode}
 	if mode == "record-capture" {
-		args = []string{"-capture", "-record-capture"}
+		args = []string{"-capture"}
 	} else if mode == "files-recycle" || mode == "files-pc" {
 		args = []string{"-files", "-files-view", mode[6:]}
 		if sandbox {

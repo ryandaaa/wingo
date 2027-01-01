@@ -28,14 +28,7 @@ func (c *canvas) capture() {
 	if !c.s.IndependentWindow() {
 		c.opticalText("Capture", r.X+20, r.Y+26, 18, 650, c.p.Ink)
 	}
-	modeLabel, actionLabel := "Video", "Capture"
-	modeFill := c.p.Paper
-	if v.Recording.Mode {
-		modeLabel = "Video"
-		actionLabel = "Select area"
-		modeFill = c.p.Active
-	}
-	c.bloomAction(model.Rect{X: r.Right() - 235, Y: r.Y + 8, W: 90, H: 36}, "capture:record-mode", modeLabel, "video", modeFill, c.p.Ink)
+	actionLabel := "Capture"
 	actionFill, actionInk := c.p.Active, c.p.Ink
 	if c.s.Dark {
 		actionFill = c.p.Pop
@@ -54,7 +47,7 @@ func (c *canvas) capture() {
 	}
 	room := r.W - 126
 	if monitorY == 9 {
-		room -= 245
+		room -= 145
 	}
 	c.opticalText(c.ellipsis(label, room, 13, 400), r.X+106, r.Y+monitorY+17, 13, 400, c.p.Sub)
 	area := model.Rect{X: r.X + 11, Y: r.Y + monitorY + 44, W: r.W - 22, H: r.H - monitorY - 102}
@@ -168,7 +161,7 @@ func (c *canvas) captureOverlay(r model.Rect) {
 		c.opticalCentered(fmt.Sprint(v.Countdown), cx, cy, 52, 550, utilityOn("#302143", c.s, c.p.Active))
 		return
 	}
-	barW := min(r.W-20, 647.)
+	barW := min(r.W-20, 558.)
 	tb := model.Rect{X: r.X + (r.W-barW)/2, Y: r.Y + 22, W: barW, H: 59}
 	c.rr(tb.X, tb.Y, tb.W, tb.H, 28, c.p.Chrome)
 	x := tb.X + 8
@@ -178,7 +171,7 @@ func (c *canvas) captureOverlay(r model.Rect) {
 		w           float64
 	}{{"Region", "scan", 96}, {"Window", "panels-top-left", 104}, {"Screen", "monitor", 97}} {
 		w := a.w
-		if barW < 630 {
+		if barW < 530 {
 			w *= .71
 		}
 		q := model.Rect{X: x, Y: tb.Y + 8, W: w, H: 43}
@@ -204,16 +197,6 @@ func (c *canvas) captureOverlay(r model.Rect) {
 	}
 	c.line(x+5, tb.Y+15, x+5, tb.Bottom()-15, c.p.Soft)
 	x += 11
-	modeW := 77.
-	if barW < 630 {
-		modeW = 62
-	}
-	fill, ink := c.p.Soft, c.p.Ink
-	if v.Recording.Mode {
-		fill, ink = c.p.Active, utilityOn("#302143", c.s, c.p.Active)
-	}
-	c.bloomAction(model.Rect{X: x, Y: tb.Y + 8, W: modeW, H: 43}, "capture:record-mode", "Video", "video", fill, ink)
-	x += modeW + 5
 	q := model.Rect{X: x, Y: tb.Y + 8, W: 61, H: 43}
 	c.bloomAction(q, "capture:timer", fmt.Sprintf("%ds", v.Delay), "timer", c.p.Chrome, c.p.Ink)
 	x += 67

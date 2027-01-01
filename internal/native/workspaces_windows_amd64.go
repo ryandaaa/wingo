@@ -423,13 +423,98 @@ func desktopShortcut(action string) error {
 	}
 	return nil
 }
+func (h *host) requestWorkspaceJump(target string) {
+	if h.workspaceBusy || h.smoke != nil || h.state.BrutalActive || !h.state.Workspaces.RegistryOrdered {
+		return
+	}
+	observed, ok := readWorkspaceRegistry()
+	if !ok || observed.Current != h.state.Workspaces.CurrentDesktop {
+		h.state.WorkspaceStatus = "Desktop list changed; refresh"
+		return
+	}
+	plans, ok := model.PlanWorkspaceJump(observed, target)
+	if !ok {
+		h.state.WorkspaceStatus = "Choose an available desktop"
+		return
+	}
+	if len(plans) == 1 {
+		act := "next"
+		if slices.Index(observed.IDs, target) < slices.Index(observed.IDs, observed.Current) {
+			act = "previous"
+		}
+		h.requestVerifiedWorkspaceOperation(act, observed, plans[0].Observe, "Desktop switched")
+		return
+	}
+	if h.workspaceResults == nil {
+		h.workspaceResults = make(chan workspaceJobResult, 1)
+	}
+	h.workspaceBusy = true
+	h.state.WorkspaceLoading = true
+	hwnd, ch := h.hwnd, h.workspaceResults
+	go func() {
+		result := workspaceJobResult{StepResult: true, MoveStatus: "Desktop switch not confirmed"}
+		defer func() { ch <- result; pPostMessage.Call(hwnd, 0x8051, 0, 0) }()
+		for _, plan := range plans {
+			if stockShellAbsent() {
+				result.MoveStatus = "Windows Explorer is unavailable"
+				return
+			}
+			current, ok := readWorkspaceRegistry()
+			if !ok || plan.Observe(current) != model.WorkspaceStepWaiting {
+				result.MoveStatus = "Desktop order changed"
+				return
+			}
+			act := "next"
+			if slices.Index(plan.IDs, plan.Target) < slices.Index(plan.IDs, plan.Origin) {
+				act = "previous"
+			}
+			if e := desktopShortcut(act); e != nil {
+				result.MoveStatus = e.Error()
+				return
+			}
+			confirmed := false
+			for deadline := time.Now().Add(1500 * time.Millisecond); time.Now().Before(deadline); {
+				if live, ok := readWorkspaceRegistry(); ok {
+					switch plan.Observe(live) {
+					case model.WorkspaceStepConfirmed:
+						confirmed = true
+					case model.WorkspaceStepChanged:
+						result.MoveStatus = "Desktop order changed"
+						return
+					}
+				}
+				if confirmed {
+					break
+				}
+				time.Sleep(65 * time.Millisecond)
+			}
+			if !confirmed {
+				return
+			}
+		}
+		result.StepConfirmed = true
+		result.MoveStatus = "Desktop switched"
+	}()
+}
 func (h *host) workspaceAction(a string) bool {
 	if !h.state.IndependentDock() || !strings.HasPrefix(a, "workspace:") {
 		return false
 	}
 	s := h.state
+	// Native virtual-desktop shortcuts require the stock shell. Do not
+	// send ineffective commands, or move a window to an inaccessible
+	// workspace, while WinGo's temporary shell owns the desktop.
+	if s.BrutalActive && (a == "workspace:previous" || a == "workspace:next" || a == "workspace:new" || a == "workspace:close-ask" || a == "workspace:close" || a == "workspace:move" || a == "workspace:taskview" || strings.HasPrefix(a, "workspace:switch:")) {
+		s.WorkspaceStatus = "Windows desktop management requires Explorer"
+		return true
+	}
 	switch a {
 	case "workspace:panel":
+		s.WorkspaceMoveMode = false
+		s.WorkspaceSelected = ""
+		s.WorkspaceTarget = ""
+		s.WorkspaceScroll = 0
+		s.WorkspaceWindowScroll = 0
 		s.Panel = "Workspaces"
 		s.Menu = model.ContextMenu{}
 		s.Focus = ""
@@ -437,6 +522,17 @@ func (h *host) workspaceAction(a string) bool {
 		h.workspaceClosePlan = model.WorkspaceRegistry{}
 		s.WorkspaceStatus = ""
 		h.requestWorkspaces("", "")
+	case "workspace:move-mode":
+		if !s.BrutalActive && s.Workspaces.Available && s.Workspaces.RegistryOrdered && !s.WorkspaceLoading {
+			s.WorkspaceMoveMode = true
+			s.WorkspaceSelected = ""
+			s.WorkspaceTarget = ""
+			s.WorkspaceWindowScroll = 0
+		}
+	case "workspace:cancel-move":
+		s.WorkspaceMoveMode = false
+		s.WorkspaceSelected = ""
+		s.WorkspaceTarget = ""
 	case "workspace:refresh":
 		s.WorkspaceClosing = false
 		h.workspaceClosePlan = model.WorkspaceRegistry{}
@@ -482,7 +578,11 @@ func (h *host) workspaceAction(a string) bool {
 			h.scheduleWindowRefresh(220)
 		}
 	default:
-		if id, ok := strings.CutPrefix(a, "workspace:select:"); ok {
+		if id, ok := strings.CutPrefix(a, "workspace:switch:"); ok {
+			h.requestWorkspaceJump(id)
+			return true
+		}
+		if id, ok := strings.CutPrefix(a, "workspace:select:"); ok && s.WorkspaceMoveMode {
 			for _, g := range s.Workspaces.Groups {
 				if g.Current {
 					for _, w := range g.Windows {
@@ -493,7 +593,7 @@ func (h *host) workspaceAction(a string) bool {
 				}
 			}
 		}
-		if id, ok := strings.CutPrefix(a, "workspace:target:"); ok {
+		if id, ok := strings.CutPrefix(a, "workspace:target:"); ok && s.WorkspaceMoveMode {
 			for _, g := range s.Workspaces.Groups {
 				if !g.Current && g.Key == id {
 					s.WorkspaceTarget = id

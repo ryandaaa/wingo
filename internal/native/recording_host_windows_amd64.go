@@ -333,15 +333,10 @@ func (h *host) recordAction(a string) bool {
 	rec := &v.Recording
 	switch a {
 	case "capture:record-mode":
-		if rec.Active {
-			return true
+		// Retired: old launchers or stale actions cannot start recording.
+		if !rec.Active {
+			rec.Mode = false
 		}
-		if !h.state.IndependentWindow() {
-			h.launchSurface("record-capture", "")
-			return true
-		}
-		rec.Mode = !rec.Mode
-		rec.ResetResult()
 		return true
 	case "capture:record-system":
 		if !rec.Active && rec.Mode {

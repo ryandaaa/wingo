@@ -29,7 +29,7 @@ var minimizedStubCallback = syscall.NewCallback(func(hwnd, data uintptr) uintptr
 	if z, _, _ := pIsIconic.Call(hwnd); z == 0 {
 		return 1
 	}
-	if !windowCandidate(hwnd) {
+	if !visibleIconicCaptionCandidate(hwnd) {
 		return 1
 	}
 	var r rect
@@ -44,6 +44,24 @@ var minimizedStubCallback = syscall.NewCallback(func(hwnd, data uintptr) uintptr
 	}
 	return 1
 })
+
+// Owned/tool windows are excluded from the task list, but Windows may
+// still arrange them as visible iconic captions when Explorer is absent.
+func visibleIconicCaptionCandidate(hwnd uintptr) bool {
+	exists, _, _ := pIsRealWindow.Call(hwnd)
+	visible, _, _ := pVisible.Call(hwnd)
+	iconic, _, _ := pIsIconic.Call(hwnd)
+	return exists != 0 && visible != 0 && iconic != 0 && !windowCloaked(hwnd)
+}
+func minimizedCaptionIdentity(hwnd uintptr) model.WindowIdentity {
+	if !visibleIconicCaptionCandidate(hwnd) {
+		return model.WindowIdentity{}
+	}
+	var pid uint32
+	tid, _, _ := pWindowPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	proc := processWindowIdentity(pid)
+	return model.WindowIdentity{PID: pid, TID: uint32(tid), ProcessStarted: proc.Started, Class: windowClass(hwnd), Path: proc.Path}
+}
 
 func visibleMinimizedStubs(monitors []monitorChoice) []uintptr {
 	scan := &minimizedStubScan{monitors: monitors}
@@ -124,14 +142,14 @@ func (h *host) hideMinimizedCaptionStubs() {
 		// captions with exact ordinary window identities. Never hide a
 		// normal/restored window or change its restore placement.
 		for _, hwnd := range visibleMinimizedStubs(monitors) {
-			id := readWindowIdentity(hwnd, nil)
+			id := minimizedCaptionIdentity(hwnd)
 			if !id.Valid() || !sameSession(id.PID) || !ordinaryCloseProcess(id) || !sameCloseClass(id.Class) {
 				continue
 			}
 			if z, _, _ := pIsIconic.Call(hwnd); z == 0 {
 				continue
 			}
-			if !stockShellAbsent() || !id.Equal(readWindowIdentity(hwnd, nil)) {
+			if !stockShellAbsent() || !id.Equal(minimizedCaptionIdentity(hwnd)) {
 				continue
 			}
 			var r rect

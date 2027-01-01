@@ -7,184 +7,185 @@ import (
 
 func (c *canvas) workspacePanel() {
 	s := c.s
-	var maxRows, otherCount int
-	for _, g := range s.Workspaces.Groups {
+	groups := s.Workspaces.Groups
+	canManage := s.Workspaces.Available && s.Workspaces.RegistryOrdered && !s.BrutalActive && !s.WorkspaceLoading
+	moving := canManage && s.WorkspaceMoveMode
+	var current model.WorkspaceGroup
+	for _, g := range groups {
 		if g.Current {
-			maxRows = len(g.Windows)
-		} else {
-			otherCount++
+			current = g
+			break
 		}
 	}
-	h := max(322., min(510., 225+max(92., max(float64(maxRows)*46, float64(otherCount)*74))))
-	if s.WorkspaceClosing {
-		h += 74
+	rows := max(1, min(3, (len(groups)+2)/3))
+	height := 158. + float64(rows)*126
+	if moving {
+		height += 174
 	}
-	r := c.panelRect(true, 704, h)
+	if s.WorkspaceClosing && canManage {
+		height += 68
+	}
+	r := c.panelRect(true, 740, height)
 	c.panel(r)
-	x, y, w := r.X+20, r.Y+17, r.W-40
-	c.trackedText("Workspaces", x, c.opticalBaseline(y+18, 22, 650), 22, 650, -.7, c.p.Ink)
-	c.bloomAction(model.Rect{X: r.Right() - 144, Y: y, W: 124, H: 36}, "workspace:taskview", "Task View", "layout-grid", c.p.Soft, c.p.Ink)
-	y += 48
-	closeW := min(135., w*.22)
-	bw := max(1, (w-3*6-closeW)/3)
-	c.bloomAction(model.Rect{X: x, Y: y, W: bw, H: 38}, "workspace:previous", "Previous", "arrow-left", c.p.Paper, c.p.Ink)
-	c.bloomAction(model.Rect{X: x + bw + 6, Y: y, W: bw, H: 38}, "workspace:next", "Next", "arrow-right", c.p.Paper, c.p.Ink)
+	x, y, w := r.X+18, r.Y+16, r.W-36
+	c.opticalText("Workspaces", x, y+18, 22, 650, c.p.Ink)
 	fill, ink := c.p.Active, c.p.Ink
 	if s.Dark {
 		fill, ink = c.p.Pop, c.p.Paper
 	}
-	c.bloomAction(model.Rect{X: x + 2*(bw+6), Y: y, W: bw, H: 38}, "workspace:new", "New desktop", "plus", fill, ink)
-	c.bloomAction(model.Rect{X: x + 3*(bw+6), Y: y, W: closeW, H: 38}, "workspace:close-ask", "Close desktop", "x", c.p.Soft, c.p.Ink)
-	y += 49
-	footerY := r.Bottom() - 69
-	if s.WorkspaceClosing {
-		c.rr(x, y, w, 62, 17, c.p.Paper)
-		c.opticalText("Close the current desktop?", x+12, y+20, 14, 620, c.p.Ink)
-		c.opticalText(c.ellipsis("Windows will move its windows to another desktop.", w-194, 12, 400), x+12, y+43, 12, 400, c.p.Sub)
-		c.bloomAction(model.Rect{X: x + w - 156, Y: y + 14, W: 72, H: 34}, "workspace:close-cancel", "Cancel", "", c.p.Soft, c.p.Ink)
-		c.bloomAction(model.Rect{X: x + w - 79, Y: y + 14, W: 68, H: 34}, "workspace:close", "Close", "", fill, ink)
-		y += 72
+	c.button(model.Rect{X: r.Right() - 55, Y: y, W: 36, H: 36}, "workspace:refresh", "", "refresh-cw", c.p.Soft)
+	if canManage && !moving {
+		c.bloomAction(model.Rect{X: r.Right() - 201, Y: y, W: 138, H: 36}, "workspace:new", "New desktop", "plus", fill, ink)
+	} else if !s.BrutalActive && !moving && !s.WorkspaceLoading {
+		c.bloomAction(model.Rect{X: r.Right() - 195, Y: y, W: 132, H: 36}, "workspace:taskview", "Task View", "layout-grid", c.p.Soft, c.p.Ink)
 	}
-	if s.WorkspaceLoading && len(s.Workspaces.Groups) == 0 {
-		c.rr(x, y, w, max(80, footerY-y-7), 20, c.p.Paper)
-		cy := y + max(40, (footerY-y-7)/2)
-		c.icon("layers", x+26, cy-18, 36, c.p.Sub)
-		c.opticalText("Checking open desktops", x+78, cy-10, 17, 650, c.p.Ink)
-		c.opticalText(c.ellipsis("Reading Windows' workspace and window identities.", w-92, 12, 400), x+78, cy+14, 12, 400, c.p.Sub)
-	} else if !s.Workspaces.Available {
-		c.rr(x, y, w, max(80, footerY-y-7), 20, c.p.Paper)
-		c.icon("layout-grid", x+20, y+30, 35, c.p.Sub)
-		c.opticalText("Windows Task View is available", x+70, y+38, 16, 620, c.p.Ink)
-		c.opticalText(c.ellipsis(s.Workspaces.Status, w-84, 12, 400), x+70, y+61, 12, 400, c.p.Sub)
+	y += 48
+	fy := r.Bottom() - 49
+	if s.BrutalActive {
+		c.opticalText(c.ellipsis("Windows desktop controls require Explorer.", w-170, 12, 500), x, fy+8, 12, 500, c.p.Sub)
+		c.opticalText(c.ellipsis("Your open apps are shown above.", w-170, 12, 400), x, fy+25, 12, 400, c.p.Sub)
+		c.bloomAction(model.Rect{X: r.Right() - 170, Y: fy, W: 152, H: 35}, "shell:return", "Return to Windows", "arrow-left", c.p.Soft, c.p.Ink)
+	} else if moving {
+		c.bloomAction(model.Rect{X: x, Y: fy, W: 100, H: 35}, "workspace:cancel-move", "Cancel", "x", c.p.Soft, c.p.Ink)
+		if _, _, ok := s.Workspaces.ResolveMove(s.WorkspaceSelected, s.WorkspaceTarget); ok {
+			c.bloomAction(model.Rect{X: r.Right() - 162, Y: fy, W: 144, H: 35}, "workspace:move", "Move window", "arrow-right", fill, ink)
+		} else {
+			c.rr(r.Right()-162, fy, 144, 35, 18, c.p.Paper)
+			c.opticalCentered("Move window", r.Right()-90, fy+17.5, 13, 550, c.p.Sub)
+		}
 	} else {
-		var cur model.WorkspaceGroup
-		var others []model.WorkspaceGroup
-		for _, g := range s.Workspaces.Groups {
-			if g.Current {
-				cur = g
-			} else {
-				others = append(others, g)
+		status := s.WorkspaceStatus
+		if s.WorkspaceLoading {
+			status = "Checking desktops…"
+		} else if status == "" && s.Workspaces.Partial {
+			status = "Some windows omitted"
+		} else if status == "" && !s.Workspaces.RegistryOrdered {
+			status = "Desktop order unavailable"
+		}
+		if canManage && len(groups) > 1 {
+			c.bloomAction(model.Rect{X: x, Y: fy, W: 147, H: 35}, "workspace:close-ask", "Close current", "x", c.p.Soft, c.p.Ink)
+			if len(current.Windows) > 0 {
+				c.bloomAction(model.Rect{X: r.Right() - 176, Y: fy, W: 158, H: 35}, "workspace:move-mode", "Move a window", "arrow-right", c.p.Soft, c.p.Ink)
 			}
+			c.opticalText(c.ellipsis(status, max(1, w-325), 12, 400), x+156, fy+17.5, 12, 400, c.p.Sub)
+		} else {
+			c.opticalText(c.ellipsis(status, w, 12, 400), x, fy+17.5, 12, 400, c.p.Sub)
 		}
-		left := max(120, (w-10)*.54)
-		right := w - left - 10
-		if right < 100 {
-			right = max(1, right)
+	}
+	if s.WorkspaceClosing && canManage {
+		c.rr(x, y, w, 60, 16, c.p.Paper)
+		c.opticalText("Close the current desktop?", x+12, y+17, 14, 620, c.p.Ink)
+		c.opticalText(c.ellipsis("Open windows move to another desktop.", w-186, 12, 400), x+12, y+38, 12, 400, c.p.Sub)
+		c.bloomAction(model.Rect{X: x + w - 154, Y: y + 12, W: 71, H: 36}, "workspace:close-cancel", "Cancel", "", c.p.Soft, c.p.Ink)
+		c.bloomAction(model.Rect{X: x + w - 77, Y: y + 12, W: 65, H: 36}, "workspace:close", "Close", "", fill, ink)
+		y += 68
+	}
+	if !s.Workspaces.Available || len(groups) == 0 {
+		q := model.Rect{X: x, Y: y, W: w, H: max(60, fy-y-9)}
+		c.rr(q.X, q.Y, q.W, q.H, 20, c.p.Paper)
+		label := "No desktop information"
+		if s.WorkspaceLoading {
+			label = "Checking open desktops…"
 		}
-		currentLabel := "On this desktop"
-		if cur.Ordinal > 0 {
-			currentLabel = cur.Label()
-		}
-		c.opticalText(c.ellipsis(currentLabel, max(1, left-90), 14, 650), x+2, y+12, 14, 650, c.p.Ink)
-		c.rightText(workspaceCount(len(cur.Windows)), x+left-3, c.opticalBaseline(y+12, 12, 400), 12, 400, c.p.Sub)
-		rx := x + left + 10
-		c.opticalText("Move to another", rx+2, y+12, 14, 650, c.p.Ink)
-		y += 26
-		area := max(1, footerY-y-8)
-		c.rr(x, y, left, area, 19, c.p.Paper)
-		c.rr(rx, y, right, area, 19, c.p.Paper)
-		lc, rc := max(1, int((area-12)/46)), max(1, int((area-6)/74))
-		maxScroll := max(0, max(len(cur.Windows)-lc, len(others)-rc))
-		off := min(s.WorkspaceScroll, maxScroll)
-		c.scrolls = append(c.scrolls, ScrollRegion{model.Rect{X: x, Y: y, W: w, H: area}, "@workspaces", maxScroll})
-		if len(cur.Windows) == 0 {
-			cx, cy := x+left/2, y+area/2
-			c.rr(cx-20, cy-36, 40, 40, 13, c.p.Soft)
-			c.icon("monitor", cx-13, cy-29, 26, c.p.Sub)
-			c.opticalCentered("No app windows", cx, cy+20, 13, 550, c.p.Sub)
-		}
-		for i := off; i < len(cur.Windows) && i < off+lc; i++ {
-			v := cur.Windows[i]
-			q := model.Rect{X: x + 6, Y: y + 6 + float64(i-off)*46, W: left - 12, H: 42}
-			if q.Bottom() > y+area-4 {
-				break
-			}
-			finish := c.beginPress(q, "workspace:select:"+v.Ref.ActionID())
-			selected := v.Ref.ActionID() == s.WorkspaceSelected
-			if selected {
+		c.opticalCentered(label, q.X+q.W/2, q.Y+q.H/2, 15, 550, c.p.Sub)
+		return
+	}
+	if moving {
+		c.opticalText("1. Choose a window", x, y+11, 14, 650, c.p.Ink)
+		y += 24
+		area := model.Rect{X: x, Y: y, W: w, H: min(118., max(46., fy-y-132))}
+		c.rr(area.X, area.Y, area.W, area.H, 17, c.p.Paper)
+		capacity := max(1, int((area.H-8)/35))
+		maxScroll := max(0, len(current.Windows)-capacity)
+		off := min(s.WorkspaceWindowScroll, maxScroll)
+		c.scrolls = append(c.scrolls, ScrollRegion{area, "@workspaces-windows", maxScroll})
+		for i := off; i < len(current.Windows) && i < off+capacity; i++ {
+			v := current.Windows[i].Ref
+			q := model.Rect{X: x + 5, Y: y + 4 + float64(i-off)*35, W: w - 10, H: 34}
+			act := "workspace:select:" + v.ActionID()
+			finish := c.beginPress(q, act)
+			if s.WorkspaceSelected == v.ActionID() {
 				c.rr(q.X, q.Y, q.W, q.H, 12, c.p.Active)
-			} else if s.Hover == "workspace:select:"+v.Ref.ActionID() {
+			} else if s.Hover == act {
 				c.rr(q.X, q.Y, q.W, q.H, 12, c.p.Soft)
 			}
-			c.icon("monitor", q.X+10, q.Y+11, 20, c.p.Ink)
-			c.opticalText(c.ellipsis(v.Ref.Title, q.W-67, 13, 550), q.X+40, q.Y+16, 13, 550, c.p.Ink)
-			c.opticalText(c.ellipsis(v.Ref.Name, q.W-67, 11, 400), q.X+40, q.Y+31, 11, 400, c.p.Sub)
-			if selected {
-				c.icon("check", q.Right()-26, q.Y+13, 16, c.p.Ink)
+			c.icon("monitor", q.X+10, q.Y+8, 18, c.p.Ink)
+			c.opticalText(c.ellipsis(v.Title, q.W-64, 13, 500), q.X+36, q.Y+17, 13, 500, c.p.Ink)
+			if s.WorkspaceSelected == v.ActionID() {
+				c.icon("check", q.Right()-26, q.Y+8, 18, c.p.Ink)
 			}
 			finish()
-			c.hit(q, "workspace:select:"+v.Ref.ActionID(), v.Ref.Title)
+			c.hit(q, act, v.Title)
 		}
-		if len(others) == 0 {
-			cx, cy := rx+right/2, y+area/2
-			c.rr(cx-20, cy-39, 40, 40, 13, c.p.Soft)
-			c.icon("layers", cx-13, cy-32, 26, c.p.Sub)
-			if s.Workspaces.RegistryOrdered {
-				c.opticalCentered(c.ellipsis("No other desktops", right-18, 13, 550), cx, cy+15, 13, 550, c.p.Sub)
+		y = area.Bottom() + 13
+		c.opticalText("2. Choose a destination", x, y+11, 14, 650, c.p.Ink)
+		y += 25
+	}
+	cols := 3
+	if w < 525 {
+		cols = 2
+	}
+	if w < 290 {
+		cols = 1
+	}
+	cw := (w - float64(cols-1)*9) / float64(cols)
+	area := model.Rect{X: x, Y: y, W: w, H: max(1, fy-y-8)}
+	cardH := min(117., max(61., area.H))
+	rowCap := max(1, int((area.H+9)/(cardH+9)))
+	maxScroll := max(0, (len(groups)+cols-1)/cols-rowCap)
+	off := min(s.WorkspaceScroll, maxScroll) * cols
+	c.scrolls = append(c.scrolls, ScrollRegion{area, "@workspaces", maxScroll})
+	for i := off; i < len(groups) && i < off+rowCap*cols; i++ {
+		g := groups[i]
+		j := i - off
+		q := model.Rect{X: x + float64(j%cols)*(cw+9), Y: y + float64(j/cols)*(cardH+9), W: cw, H: cardH}
+		act := ""
+		if canManage && !g.Current {
+			act = "workspace:switch:" + g.Key
+			if moving {
+				act = "workspace:target:" + g.Key
+			}
+		}
+		finish := func() {}
+		if act != "" {
+			finish = c.beginPress(q, act)
+		}
+		bg := c.p.Paper
+		selected := g.Current || (moving && s.WorkspaceTarget == g.Key)
+		if selected {
+			bg = c.p.Active
+		} else if act != "" && s.Hover == act {
+			bg = c.p.Soft
+		}
+		c.rr(q.X, q.Y, q.W, q.H, 16, bg)
+		label := g.Label()
+		if g.Ordinal == 0 {
+			if g.Current {
+				label = "Current desktop"
 			} else {
-				c.opticalCentered(c.ellipsis("No other app desktops", right-18, 13, 550), cx, cy+15, 13, 550, c.p.Sub)
-				c.opticalCentered(c.ellipsis("Use Task View for empty desktops", right-18, 11, 400), cx, cy+33, 11, 400, c.p.Sub)
+				label = "Other desktop"
 			}
 		}
-		for i := off; i < len(others) && i < off+rc; i++ {
-			g := others[i]
-			q := model.Rect{X: rx + 6, Y: y + 6 + float64(i-off)*74, W: right - 12, H: 68}
-			if q.Bottom() > y+area-4 {
-				break
-			}
-			finish := c.beginPress(q, "workspace:target:"+g.Key)
-			bg := c.p.Chrome
-			if g.Key == s.WorkspaceTarget {
-				bg = c.p.Active
-			} else if s.Hover == "workspace:target:"+g.Key {
-				bg = c.p.Soft
-			}
-			c.rr(q.X, q.Y, q.W, q.H, 14, bg)
-			// A compact view of actual observed apps, not an invented desktop preview.
+		c.opticalText(c.ellipsis(label, q.W-46, 14, 650), q.X+12, q.Y+18, 14, 650, c.p.Ink)
+		if g.Current || (moving && s.WorkspaceTarget == g.Key) {
+			c.icon("check", q.Right()-27, q.Y+10, 17, c.p.Ink)
+		}
+		if q.H >= 85 {
 			n := min(3, len(g.Windows))
-			for j := 0; j < n; j++ {
-				c.rr(q.X+9+float64(j)*12, q.Y+12+float64(j%2)*4, 25, 29, 5, c.p.Soft)
-				c.icon("monitor", q.X+13+float64(j)*12, q.Y+18+float64(j%2)*4, 16, c.p.Sub)
-			}
-			label := g.Label()
-			if g.Ordinal == 0 && len(g.Windows) > 0 {
-				label = g.Windows[0].Ref.Name
+			for k := 0; k < n; k++ {
+				wx := q.X + 12 + float64(k)*23
+				c.rr(wx, q.Y+36+float64(k%2)*4, 39, 29, 6, c.p.Chrome)
+				c.icon("monitor", wx+11, q.Y+42+float64(k%2)*4, 17, c.p.Sub)
 			}
 			if n == 0 {
-				c.icon("monitor", q.X+13, q.Y+20, 24, c.p.Sub)
+				c.icon("monitor", q.X+14, q.Y+40, 25, c.p.Sub)
 			}
-			tx := q.X + 64
-			c.opticalText(c.ellipsis(label, q.Right()-tx-22, 13, 600), tx, q.Y+23, 13, 600, c.p.Ink)
-			c.opticalText(workspaceCount(len(g.Windows)), tx, q.Y+46, 12, 400, c.p.Sub)
-			if s.WorkspaceTarget == g.Key {
-				c.icon("check", q.Right()-22, q.Y+12, 15, c.p.Ink)
-			}
-			finish()
-			c.hit(q, "workspace:target:"+g.Key, label)
 		}
-	}
-	// One footer action row; don't present unimplemented desktop enumeration as complete.
-	fy := r.Bottom() - 52
-	c.button(model.Rect{X: x, Y: fy, W: 37, H: 35}, "workspace:refresh", "", "refresh-cw", c.p.Soft)
-	label := s.WorkspaceStatus
-	if s.WorkspaceLoading {
-		label = "Checking open windows…"
-	} else if label == "" {
-		switch {
-		case s.Workspaces.Partial:
-			label = "Some app windows omitted"
-		case s.Workspaces.RegistryOrdered:
-			label = "Observed app windows"
-		default:
-			label = "Task View shows all desktops"
+		c.opticalText(workspaceCount(len(g.Windows)), q.X+12, q.Bottom()-14, 12, 500, c.p.Ink)
+		finish()
+		if act != "" {
+			c.hit(q, act, label)
 		}
-	}
-	c.opticalText(c.ellipsis(label, w-192, 12, 400), x+45, fy+17.5, 12, 400, c.p.Sub)
-	if _, _, ok := s.Workspaces.ResolveMove(s.WorkspaceSelected, s.WorkspaceTarget); ok && !s.WorkspaceLoading {
-		c.bloomAction(model.Rect{X: r.Right() - 151, Y: fy, W: 131, H: 35}, "workspace:move", "Move window", "arrow-right", fill, ink)
-	} else {
-		c.rr(r.Right()-151, fy, 131, 35, 17.5, c.p.Paper)
-		c.opticalCentered("Move window", r.Right()-85.5, fy+17.5, 13, 550, c.p.Sub)
 	}
 }
 
