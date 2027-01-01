@@ -51,6 +51,10 @@ func readClipboard(hwnd uintptr) (string, error) {
 	return string(utf16.Decode(data[:n])), nil
 }
 func writeClipboard(hwnd uintptr, text string) error {
+	return writeClipboardWithSequence(hwnd, text, 0)
+}
+
+func writeClipboardWithSequence(hwnd uintptr, text string, expected uintptr) error {
 	units := append(utf16.Encode([]rune(text)), 0)
 	h, _, _ := pGlobalAlloc.Call(2, uintptr(len(units)*2))
 	if h == 0 {
@@ -72,6 +76,11 @@ func writeClipboard(hwnd uintptr, text string) error {
 		return errors.New("clipboard is busy")
 	}
 	defer pCloseClip.Call()
+	if expected != 0 {
+		if now, _, _ := pClipSequence.Call(); now != expected {
+			return errors.New("Clipboard changed; checksum not copied")
+		}
+	}
 	if r, _, _ := pEmptyClip.Call(); r == 0 {
 		return errors.New("clipboard unavailable")
 	}

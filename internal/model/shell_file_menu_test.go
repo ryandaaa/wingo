@@ -29,22 +29,28 @@ func TestShellFileMenuSingleRealOrdinaryItem(t *testing.T) {
 		return false
 	}
 	s.Context("select:"+one, 100, 100)
-	if !has("shell-file:open-with") || !has("shell-file:properties") {
+	if !has("shell-file:open-with") || !has("shell-file:properties") || !has("file:checksum") {
 		t.Fatal("missing real file actions", s.Menu.Items)
 	}
+	s.FileChecksumActive = true
+	s.Context("select:"+one, 100, 100)
+	if has("file:checksum") || !has("file:checksum-cancel") {
+		t.Fatal("missing cancellation action")
+	}
+	s.FileChecksumActive = false
 	s.Context("select:"+two, 100, 100)
 	if has("shell-file:open-with") || !has("shell-file:properties") {
 		t.Fatal("executable should not show Open with")
 	}
 	s.Explorer.SelectPaths([]string{one, two})
 	s.Context("select:"+one, 100, 100)
-	if has("shell-file:open-with") || has("shell-file:properties") {
+	if has("shell-file:open-with") || has("shell-file:properties") || has("file:checksum") {
 		t.Fatal("multi-selection exposed single item handoff")
 	}
 	s.Explorer.ReadOnly = false
 	s.Explorer.Select(one)
 	s.Context("select:"+one, 100, 100)
-	if has("shell-file:open-with") || has("shell-file:properties") {
+	if has("shell-file:open-with") || has("shell-file:properties") || has("file:checksum") {
 		t.Fatal("sandbox exposes real handoff")
 	}
 }

@@ -234,6 +234,7 @@ type State struct {
 	InboxCalendar                                                                                             bool
 	WindowsInbox                                                                                              WindowsInbox
 	FileJob                                                                                                   FileJobView
+	FileChecksumActive                                                                                        bool
 	FolderFind                                                                                                FolderFindView
 }
 

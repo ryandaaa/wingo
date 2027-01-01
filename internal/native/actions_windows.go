@@ -48,6 +48,17 @@ func (h *host) systemAction(a string) bool {
 	if h.folderPinAction(a) {
 		return true
 	}
+	if a == "file:checksum-cancel" {
+		if h.checksumCancel != nil {
+			h.checksumDiscard = true
+			h.checksumCancel()
+			h.state.Status = "Cancelling checksum…"
+		}
+		return true
+	}
+	if a == "file:checksum" {
+		return h.beginFileChecksum()
+	}
 	if a == "copy-path" {
 		return h.copySelectedPath()
 	}

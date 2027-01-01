@@ -267,6 +267,9 @@ type host struct {
 	folderFindRun                                        *folderFindJob
 	folderFindCache                                      *folderFindCache
 	folderFindResults                                    chan folderFindResult
+	checksumResults                                      chan checksumReply
+	checksumCancel                                       context.CancelFunc
+	checksumDiscard                                      bool
 	indexResult                                          chan indexBuildResult
 	indexRun                                             *indexJob
 	indexWanted                                          model.IndexQueryKey

@@ -256,6 +256,9 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case 0x0002:
+		if h.checksumCancel != nil {
+			h.checksumCancel()
+		}
 		h.cancelArchiveExport()
 		if h.recordCtl != nil {
 			h.recordCtl.stop.Store(true)
@@ -1380,6 +1383,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		return 0
 	case 0x803d:
 		h.finishFolderFind()
+		h.redraw(hwnd)
+		return 0
+	case checksumDoneMessage:
+		h.finishFileChecksum()
 		h.redraw(hwnd)
 		return 0
 	case 0x8060:

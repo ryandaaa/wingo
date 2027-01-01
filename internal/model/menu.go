@@ -192,6 +192,11 @@ func (s *State) Context(action string, x, y float64) {
 			items = append(items, pin)
 		}
 		items = append(items, MenuItem{"Copy path", "copy", "copy-path"})
+		if s.FileChecksumActive {
+			items = append(items, MenuItem{"Cancel checksum", "x", "file:checksum-cancel"})
+		} else if item, ok := s.ShellFileEntry(); ok && !item.Dir {
+			items = append(items, MenuItem{"Copy SHA-256", "copy", "file:checksum"})
+		}
 		items = append(items, MenuItem{"Details", "panel-right", "show-details"})
 		if _, ok := s.ShellFileEntry(); ok {
 			items = append(items, MenuItem{"Windows properties", "info", "shell-file:properties"})
