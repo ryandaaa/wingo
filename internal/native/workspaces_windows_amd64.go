@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/ryandaaa/wingo/internal/model"
@@ -19,8 +20,10 @@ var clsidVirtualDesktopManager = windows.GUID{Data1: 0xaa509086, Data2: 0x5ca9, 
 var iidVirtualDesktopManager = windows.GUID{Data1: 0xa5cd92ff, Data2: 0x29be, Data3: 0x454c, Data4: [8]byte{0x8d, 0x04, 0xd8, 0x28, 0x79, 0xfb, 0x3f, 0x1b}}
 
 type workspaceJobResult struct {
-	Snapshot   model.WorkspaceSnapshot
-	MoveStatus string
+	Snapshot      model.WorkspaceSnapshot
+	MoveStatus    string
+	StepResult    bool
+	StepConfirmed bool
 }
 type workspaceWalk struct {
 	Own, Manager uintptr
@@ -231,12 +234,93 @@ func (h *host) finishWorkspaces() {
 	case r := <-h.workspaceResults:
 		h.workspaceBusy = false
 		h.state.WorkspaceLoading = false
+		if r.StepResult {
+			h.state.WorkspaceStatus = r.MoveStatus
+			if r.StepConfirmed {
+				if h.state.Panel == "Workspaces" {
+					h.state.Panel = ""
+				}
+				h.state.WorkspaceSelected = ""
+				h.state.WorkspaceTarget = ""
+				h.scheduleWindowRefresh(220)
+			} else if h.state.Panel == "Workspaces" {
+				// The old list is not proof of the current desktop. Refresh
+				// observations after the bounded attempt, without retrying
+				// the shortcut or making any registry modifications.
+				h.requestWorkspaces("", "")
+			}
+			return
+		}
 		h.state.SetWorkspaceSnapshot(r.Snapshot)
 		if r.MoveStatus != "" {
 			h.state.WorkspaceStatus = r.MoveStatus
 		}
 	default:
 	}
+}
+
+// requestWorkspaceStep is shared groundwork for a future verified four-finger
+// gesture, but is currently called only by the explicit workspace buttons.
+func (h *host) requestWorkspaceStep(action string) {
+	if h.workspaceBusy || h.hwnd == 0 || h.smoke != nil {
+		return
+	}
+	dir := 1
+	if action == "previous" {
+		dir = -1
+	}
+	observed, ok := readWorkspaceRegistry()
+	if !ok {
+		h.state.WorkspaceStatus = "Desktop order unavailable; use Task View"
+		return
+	}
+	plan, status := model.PlanWorkspaceStep(observed, dir)
+	if status == model.WorkspaceStepEdge {
+		h.state.WorkspaceStatus = "No adjacent desktop"
+		return
+	}
+	if status != model.WorkspaceStepWaiting {
+		h.state.WorkspaceStatus = "Desktop order unavailable; use Task View"
+		return
+	}
+	// Do not act on a stale plan if another user action changed desktops.
+	if fresh, found := readWorkspaceRegistry(); !found || plan.Observe(fresh) != model.WorkspaceStepWaiting {
+		h.state.WorkspaceStatus = "Desktops changed; refresh and try again"
+		return
+	}
+	if e := desktopShortcut(action); e != nil {
+		h.state.WorkspaceStatus = e.Error()
+		return
+	}
+	if h.workspaceResults == nil {
+		h.workspaceResults = make(chan workspaceJobResult, 1)
+	}
+	h.workspaceBusy = true
+	h.state.WorkspaceLoading = true
+	hwnd, ch := h.hwnd, h.workspaceResults
+	go func() {
+		// Windows may update registry metadata asynchronously. Observe only;
+		// send exactly one shortcut and never retry it on timeout.
+		result := workspaceJobResult{StepResult: true, MoveStatus: "Desktop switch not confirmed; use Task View"}
+		deadline := time.Now().Add(1500 * time.Millisecond)
+		for time.Now().Before(deadline) {
+			if live, valid := readWorkspaceRegistry(); valid {
+				switch plan.Observe(live) {
+				case model.WorkspaceStepConfirmed:
+					result.StepConfirmed = true
+					result.MoveStatus = "Desktop switched"
+				case model.WorkspaceStepChanged:
+					result.MoveStatus = "Desktops changed; refresh and try again"
+				}
+				if result.StepConfirmed || result.MoveStatus == "Desktops changed; refresh and try again" {
+					break
+				}
+			}
+			time.Sleep(65 * time.Millisecond)
+		}
+		ch <- result
+		pPostMessage.Call(hwnd, 0x8051, 0, 0)
+	}()
 }
 
 // Only documented, fixed virtual-desktop shortcuts on explicit click; no
@@ -313,7 +397,12 @@ func (h *host) workspaceAction(a string) bool {
 		if !s.WorkspaceLoading && s.WorkspaceSelected != "" && s.WorkspaceTarget != "" {
 			h.requestWorkspaces(s.WorkspaceSelected, s.WorkspaceTarget)
 		}
-	case "workspace:previous", "workspace:next", "workspace:new", "workspace:close", "workspace:taskview":
+	case "workspace:previous", "workspace:next":
+		h.requestWorkspaceStep(strings.TrimPrefix(a, "workspace:"))
+	case "workspace:new", "workspace:close", "workspace:taskview":
+		if h.workspaceBusy {
+			return true
+		}
 		if a == "workspace:close" && !s.WorkspaceClosing {
 			return true
 		}
