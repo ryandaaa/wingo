@@ -4,9 +4,11 @@ package native
 
 import (
 	"github.com/ryandaaa/wingo/internal/model"
+	"strings"
 )
 
-func (h *host) watchDesktopCheckpoint() {
+func (h *host) watchDesktopCheckpoint() { h.readDesktopCheckpoint(true) }
+func (h *host) readDesktopCheckpoint(redraw bool) {
 	path := model.DesktopCheckpointPath(h.configPath)
 	stamp, exists := preferenceFileStamp(path)
 	if h.desktopCheckpointKnown && exists && stamp == h.desktopCheckpointStamp {
@@ -27,11 +29,19 @@ func (h *host) watchDesktopCheckpoint() {
 	h.desktopCheckpointStamp = stamp
 	h.state.DesktopLayoutSaved = c.Saved != nil
 	h.state.DesktopLayoutPrevious = c.BeforeRestore != nil
+	old := h.state.DesktopIconSize
+	h.state.DesktopIconSize = model.CleanDesktopIconSize(c.IconSize)
+	if model.CleanDesktopIconSize(old) != h.state.DesktopIconSize && h.hwnd != 0 && redraw {
+		h.redraw(h.hwnd)
+	}
 }
 
 func (h *host) desktopCheckpointAction(action string) {
 	if h.configPath == "" || !h.state.NativeMode || !h.state.DesktopLayer() || h.state.Window != "" {
 		h.state.Status = "Desktop layout storage unavailable"
+		return
+	}
+	if strings.HasPrefix(action, "desktop:icon-size:") && h.drag.Action != "" {
 		return
 	}
 	if action == "desktop:save-layout" && (h.state.DesktopIconsHidden || h.frame.Image == nil || h.frame.Scale <= 0 || h.drag.Action != "") {
@@ -55,8 +65,13 @@ func (h *host) desktopCheckpointAction(action string) {
 	}
 	h.state.DesktopLayoutSaved = c.Saved != nil
 	h.state.DesktopLayoutPrevious = c.BeforeRestore != nil
+	h.state.DesktopIconSize = model.CleanDesktopIconSize(c.IconSize)
 	h.desktopCheckpointKnown = true
 	h.desktopCheckpointStamp, _ = preferenceFileStamp(model.DesktopCheckpointPath(h.configPath))
+	if strings.HasPrefix(action, "desktop:icon-size:") {
+		h.state.Status = ""
+		return
+	}
 	if action == "desktop:save-layout" {
 		h.state.Notify("Desktop", "Icon layout saved", "Restore it from the desktop menu.", "save")
 	} else {

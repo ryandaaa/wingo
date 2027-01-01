@@ -45,3 +45,5 @@ For a failure, record build checkpoint, exact action, observed result, and wheth
 - In a disposable editable local folder, rename a test file, Ctrl+Z and confirm, then Ctrl+Y and confirm. Verify the original content and exact locations. Recreate the destination name before redo (must not overwrite); a new file mutation clears redo. No undo/redo action in read-only namespace.
 
 - Desktop context menu: Save icon layout, drag two icons, Restore saved icon layout, Restore previous icon layout, then restart WinGo. Confirm positions survive, repeating restore does not erase previous layout, and files/shortcut targets are unchanged. Check new/removed icons and different display geometry (grid clamps/rearranges safely; exact cells may differ). No desktop icon group/fence feature.
+
+- Desktop context menu → Icon size → Small/Medium/Large. Check labels, hit targets, group drag, marquee, recycle drop, restart persistence and top-bar inset. Medium is unchanged. On a small display, fewer icons can fit; original positions remain saved and are reflowed, no shortcuts are removed.

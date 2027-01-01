@@ -25,6 +25,35 @@ const desktopY = 25.
 const desktopW = 86.
 const desktopH = 80.
 
+func CleanDesktopIconSize(size string) string {
+	switch size {
+	case "small", "large":
+		return size
+	default:
+		return "medium"
+	}
+}
+func (s *State) DesktopIconFactor() float64 {
+	switch CleanDesktopIconSize(s.DesktopIconSize) {
+	case "small":
+		return .85
+	case "large":
+		return 1.25
+	default:
+		return 1
+	}
+}
+func DesktopIconSizeLabel(size string) string {
+	switch CleanDesktopIconSize(size) {
+	case "small":
+		return "Small"
+	case "large":
+		return "Large"
+	default:
+		return "Medium"
+	}
+}
+
 func IsDesktopIcon(id string) bool {
 	for _, v := range desktopIDs {
 		if v == id {
@@ -51,11 +80,13 @@ func CleanDesktopCells(in map[string]DesktopCell) map[string]DesktopCell {
 	}
 	return out
 }
-func desktopGrid(w, h float64) (int, int) {
-	return max(1, min(257, int((w-desktopX-desktopW-8)/desktopStep)+1)), max(1, min(257, int((h-70-desktopY-desktopH)/desktopStep)+1))
+func (s *State) desktopGrid(w, h float64) (int, int) {
+	f := s.DesktopIconFactor()
+	return max(1, min(257, int((w-desktopX-desktopW*f-8)/(desktopStep*f))+1)), max(1, min(257, int((h-70-desktopY-desktopH*f)/(desktopStep*f))+1))
 }
-func clampDesktopPoint(p DesktopPoint, w, h float64) DesktopPoint {
-	return DesktopPoint{max(5., min(max(5, w-desktopW-5), p.X)), max(5., min(max(5, h-desktopH-70), p.Y))}
+func (s *State) clampDesktopPoint(p DesktopPoint, w, h float64) DesktopPoint {
+	f := s.DesktopIconFactor()
+	return DesktopPoint{max(5., min(max(5, w-desktopW*f-5), p.X)), max(5., min(max(5, h-desktopH*f-70), p.Y))}
 }
 func chooseDesktopCell(p DesktopCell, cols, rows int, used map[DesktopCell]bool) DesktopCell {
 	p.Col = max(0, min(cols-1, p.Col))
@@ -89,7 +120,7 @@ func (s *State) desktopGridHeight(h float64) float64 {
 	return h
 }
 func (s *State) desktopCells(w, h float64) map[string]DesktopCell {
-	cols, rows := desktopGrid(w, s.desktopGridHeight(h))
+	cols, rows := s.desktopGrid(w, s.desktopGridHeight(h))
 	used := map[DesktopCell]bool{}
 	out := map[string]DesktopCell{}
 	for i, id := range s.desktopAllIDs() {
@@ -124,6 +155,7 @@ func (s *State) desktopCells(w, h float64) map[string]DesktopCell {
 }
 func (s *State) DesktopRects(w, h float64) []DesktopIconRect {
 	cells := s.desktopCells(w, h)
+	f := s.DesktopIconFactor()
 	out := make([]DesktopIconRect, 0, len(cells))
 	for _, id := range s.desktopAllIDs() {
 		cell, ok := cells[id]
@@ -131,14 +163,14 @@ func (s *State) DesktopRects(w, h float64) []DesktopIconRect {
 			continue
 		}
 		inset := s.desktopTopInset()
-		p := clampDesktopPoint(DesktopPoint{desktopX + float64(cell.Col)*desktopStep, desktopY + float64(cell.Row)*desktopStep}, w, s.desktopGridHeight(h))
+		p := s.clampDesktopPoint(DesktopPoint{desktopX + float64(cell.Col)*desktopStep*f, desktopY + float64(cell.Row)*desktopStep*f}, w, s.desktopGridHeight(h))
 		p.Y += inset
 		if group, ok := s.DesktopDragGroup[id]; ok {
 			p = group
 		} else if s.DesktopDrag.ID == id {
 			p = s.DesktopDrag.Point
 		}
-		out = append(out, DesktopIconRect{id, Rect{p.X, p.Y, desktopW, desktopH}})
+		out = append(out, DesktopIconRect{id, Rect{p.X, p.Y, desktopW * f, desktopH * f}})
 	}
 	return out
 }
@@ -187,7 +219,7 @@ func (s *State) MoveDesktopIcon(id string, x, y, w, h float64) bool {
 	}
 	s.DesktopDragGroup = nil
 	inset := s.desktopTopInset()
-	p := clampDesktopPoint(DesktopPoint{x, y - inset}, w, s.desktopGridHeight(h))
+	p := s.clampDesktopPoint(DesktopPoint{x, y - inset}, w, s.desktopGridHeight(h))
 	p.Y += inset
 	s.DesktopDrag = DesktopMove{id, p}
 	return true
@@ -208,8 +240,9 @@ func (s *State) CommitDesktopIcon(w, h float64) bool {
 			used[p] = true
 		}
 	}
-	cols, rows := desktopGrid(w, s.desktopGridHeight(h))
-	p := DesktopCell{int(math.Round((d.Point.X - desktopX) / desktopStep)), int(math.Round((d.Point.Y - desktopY - s.desktopTopInset()) / desktopStep))}
+	cols, rows := s.desktopGrid(w, s.desktopGridHeight(h))
+	f := s.DesktopIconFactor()
+	p := DesktopCell{int(math.Round((d.Point.X - desktopX) / (desktopStep * f))), int(math.Round((d.Point.Y - desktopY - s.desktopTopInset()) / (desktopStep * f)))}
 	p = chooseDesktopCell(p, cols, rows, used)
 	if used[p] {
 		if old, ok := cells[d.ID]; ok {

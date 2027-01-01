@@ -6,12 +6,14 @@ import (
 	"io"
 	"os"
 	"reflect"
+	"strings"
 )
 
 // A separate, bounded companion survives older utility windows rewriting
-// settings.json during staging. It stores only logical icon IDs/positions.
+// settings.json during staging. It stores only logical icon IDs/positions and the desktop size preference.
 type DesktopLayoutCheckpoint struct {
 	Saved, BeforeRestore *DesktopLayoutSnapshot
+	IconSize             string
 }
 type DesktopLayoutSnapshot struct {
 	Positions map[string]DesktopCell
@@ -26,7 +28,7 @@ func cleanDesktopSnapshot(s *DesktopLayoutSnapshot) *DesktopLayoutSnapshot {
 	return &DesktopLayoutSnapshot{Positions: CleanDesktopCells(s.Positions)}
 }
 func cleanDesktopCheckpoint(c DesktopLayoutCheckpoint) DesktopLayoutCheckpoint {
-	return DesktopLayoutCheckpoint{Saved: cleanDesktopSnapshot(c.Saved), BeforeRestore: cleanDesktopSnapshot(c.BeforeRestore)}
+	return DesktopLayoutCheckpoint{Saved: cleanDesktopSnapshot(c.Saved), BeforeRestore: cleanDesktopSnapshot(c.BeforeRestore), IconSize: CleanDesktopIconSize(c.IconSize)}
 }
 func LoadDesktopCheckpoint(config string) (DesktopLayoutCheckpoint, error) {
 	var c DesktopLayoutCheckpoint
@@ -77,6 +79,14 @@ func ApplyDesktopCheckpoint(config, action string, observed Preferences, visible
 	}
 	c, e := LoadDesktopCheckpoint(config)
 	if e != nil {
+		return observed, c, e
+	}
+	if size, ok := strings.CutPrefix(action, "desktop:icon-size:"); ok {
+		if size != "small" && size != "medium" && size != "large" {
+			return observed, c, errors.New("Invalid desktop icon size")
+		}
+		c.IconSize = size
+		e = saveDesktopCheckpoint(config, c)
 		return observed, c, e
 	}
 	switch action {

@@ -40,9 +40,12 @@ func TestDesktopCheckpointNativeActions(t *testing.T) {
 	if e != nil || !reflect.DeepEqual(p.DesktopPositions, captured) {
 		t.Fatal("restore not persisted", e)
 	}
+	if !h.desktopAction("desktop:icon-size:large") || s.DesktopIconSize != "large" || !reflect.DeepEqual(s.DesktopPositions, captured) {
+		t.Fatal("size dispatch changed layout", s.Status)
+	}
 	h2 := &host{state: model.New(t.TempDir()), configPath: config}
 	h2.watchDesktopCheckpoint()
-	if !h2.state.DesktopLayoutPrevious || !h2.state.DesktopLayoutSaved {
+	if !h2.state.DesktopLayoutPrevious || !h2.state.DesktopLayoutSaved || h2.state.DesktopIconSize != "large" {
 		t.Fatal("checkpoint unavailable in restarted host")
 	}
 	if !h.desktopAction("desktop:restore-previous-layout") || !reflect.DeepEqual(s.DesktopPositions, map[string]model.DesktopCell{"pc": {4, 2}}) {

@@ -144,25 +144,26 @@ func (s *State) moveDesktopGroup(id string, x, y, w, h float64) bool {
 		return false
 	}
 	inset := s.desktopTopInset()
-	dx, dy := x-(desktopX+float64(anchor.Col)*desktopStep), y-(desktopY+float64(anchor.Row)*desktopStep+inset)
+	f := s.DesktopIconFactor()
+	dx, dy := x-(desktopX+float64(anchor.Col)*desktopStep*f), y-(desktopY+float64(anchor.Row)*desktopStep*f+inset)
 	lowX, highX, lowY, highY := -w, w, -h, h
 	for _, v := range ids {
 		p, ok := cells[v]
 		if !ok {
 			return false
 		}
-		ox, oy := desktopX+float64(p.Col)*desktopStep, desktopY+float64(p.Row)*desktopStep+inset
+		ox, oy := desktopX+float64(p.Col)*desktopStep*f, desktopY+float64(p.Row)*desktopStep*f+inset
 		lowX = max(lowX, 5-ox)
-		highX = min(highX, w-desktopW-5-ox)
+		highX = min(highX, w-desktopW*f-5-ox)
 		lowY = max(lowY, inset+5-oy)
-		highY = min(highY, s.desktopGridHeight(h)-70+inset-desktopH-oy)
+		highY = min(highY, s.desktopGridHeight(h)-70+inset-desktopH*f-oy)
 	}
 	dx = max(lowX, min(highX, dx))
 	dy = max(lowY, min(highY, dy))
 	s.DesktopDragGroup = map[string]DesktopPoint{}
 	for _, v := range ids {
 		p := cells[v]
-		s.DesktopDragGroup[v] = DesktopPoint{desktopX + float64(p.Col)*desktopStep + dx, desktopY + float64(p.Row)*desktopStep + inset + dy}
+		s.DesktopDragGroup[v] = DesktopPoint{desktopX + float64(p.Col)*desktopStep*f + dx, desktopY + float64(p.Row)*desktopStep*f + inset + dy}
 	}
 	s.DesktopDrag = DesktopMove{id, s.DesktopDragGroup[id]}
 	return true
@@ -175,9 +176,10 @@ func (s *State) commitDesktopGroup(w, h float64) bool {
 	if !ok || len(group) < 2 {
 		return false
 	}
-	dc := int(math.Round((drag.Point.X-desktopX)/desktopStep)) - anchor.Col
-	dr := int(math.Round((drag.Point.Y-desktopY-s.desktopTopInset())/desktopStep)) - anchor.Row
-	cols, rows := desktopGrid(w, s.desktopGridHeight(h))
+	f := s.DesktopIconFactor()
+	dc := int(math.Round((drag.Point.X-desktopX)/(desktopStep*f))) - anchor.Col
+	dr := int(math.Round((drag.Point.Y-desktopY-s.desktopTopInset())/(desktopStep*f))) - anchor.Row
+	cols, rows := s.desktopGrid(w, s.desktopGridHeight(h))
 	used := map[DesktopCell]bool{}
 	for id, cell := range cells {
 		if _, ok := group[id]; !ok {

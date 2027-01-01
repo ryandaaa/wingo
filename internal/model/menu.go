@@ -43,6 +43,9 @@ func (s *State) Context(action string, x, y float64) {
 			toggle = "Show desktop icons"
 		}
 		items = []MenuItem{{"Open Desktop folder", "folder-open", "desktop:open-folder"}, {"Refresh", "refresh-cw", "desktop:refresh"}, {toggle, "monitor", "desktop:toggle-icons"}, {"Personalize", "shapes", "app:Studio"}, {"Display settings", "sliders-horizontal", "system-settings:display"}}
+		if s.NativeMode {
+			items = append(items, MenuItem{"Icon size: " + DesktopIconSizeLabel(s.DesktopIconSize), "monitor", "desktop:icon-size-menu"})
+		}
 		if !s.DesktopIconsHidden && s.NativeMode {
 			label := "Save icon layout"
 			if s.DesktopLayoutSaved {
@@ -58,6 +61,14 @@ func (s *State) Context(action string, x, y float64) {
 		}
 		if len(s.DesktopPositions) > 0 {
 			items = append(items, MenuItem{"Reset icon positions", "arrow-left", "desktop:reset"})
+		}
+	case action == "desktop:icon-size-menu" && s.DesktopLayer() && s.Window == "" && s.NativeMode:
+		for _, size := range []string{"small", "medium", "large"} {
+			icon := ""
+			if CleanDesktopIconSize(s.DesktopIconSize) == size {
+				icon = "check"
+			}
+			items = append(items, MenuItem{DesktopIconSizeLabel(size), icon, "desktop:icon-size:" + size})
 		}
 	case strings.HasPrefix(action, "archive:select:") && s.Window == "Archive":
 		a := &s.Archive

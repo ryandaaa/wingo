@@ -5,6 +5,7 @@ package native
 import (
 	"github.com/ryandaaa/wingo/internal/model"
 	"strings"
+	"unsafe"
 )
 
 func (h *host) desktopAction(a string) bool {
@@ -15,6 +16,10 @@ func (h *host) desktopAction(a string) bool {
 		return false
 	}
 	if !h.state.DesktopLayer() {
+		return true
+	}
+	if strings.HasPrefix(a, "desktop:icon-size:") {
+		h.desktopCheckpointAction(a)
 		return true
 	}
 	action := ""
@@ -45,6 +50,13 @@ func (h *host) desktopAction(a string) bool {
 				h.state.SetDesktopSelection(nil)
 			}
 			h.savePreferences(a)
+			return true
+		case "desktop:icon-size-menu":
+			var p point
+			if result, _, _ := pCursorPoint.Call(uintptr(unsafe.Pointer(&p))); result != 0 && h.frame.Scale > 0 {
+				pScreenToClient.Call(h.hwnd, uintptr(unsafe.Pointer(&p)))
+				h.state.Context(a, float64(p.X)/h.frame.Scale, float64(p.Y)/h.frame.Scale)
+			}
 			return true
 		case "desktop:save-layout", "desktop:restore-layout", "desktop:restore-previous-layout":
 			h.desktopCheckpointAction(a)

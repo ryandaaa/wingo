@@ -67,6 +67,7 @@ type State struct {
 	FolderPins, SessionFolderPins                                                                             []string
 	DesktopPositions                                                                                          map[string]DesktopCell
 	DesktopLayoutSaved, DesktopLayoutPrevious                                                                 bool
+	DesktopIconSize                                                                                           string
 	DesktopFiles                                                                                              []DesktopFile
 	DesktopSelected                                                                                           string
 	DesktopSelection                                                                                          []string

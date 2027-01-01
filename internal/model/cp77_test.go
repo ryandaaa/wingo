@@ -85,3 +85,25 @@ func TestDesktopRecycleDropOnlyShortcut(t *testing.T) {
 		t.Fatal("outside")
 	}
 }
+
+func TestDesktopRecycleDropScaledTargets(t *testing.T) {
+	root := t.TempDir()
+	s := New(root)
+	s.Surface = SurfaceDesktop
+	s.NativeMode = true
+	e := Entry{Name: "App.lnk", Path: filepath.Join(root, "App.lnk"), InfoKnown: true}
+	s.SetDesktopFiles([]string{root}, []Entry{e}, false)
+	for _, size := range []string{"small", "large"} {
+		s.DesktopIconSize = size
+		for _, r := range s.DesktopRects(1366, 768) {
+			if r.ID == "bin" {
+				if !s.DesktopShortcutOverBin(DesktopFileID(e.Path), r.Rect.Right()-1, r.Rect.Bottom()-1, 1366, 768) {
+					t.Fatal("scaled target rejected", size)
+				}
+				if s.DesktopShortcutOverBin(DesktopFileID(e.Path), r.Rect.Right()+1, r.Rect.Bottom()+1, 1366, 768) {
+					t.Fatal("outside scaled target accepted", size)
+				}
+			}
+		}
+	}
+}

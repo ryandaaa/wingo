@@ -12,6 +12,9 @@ func (c *canvas) desktop() {
 	}
 	specs := map[string]model.App{"bin": {Name: "Recycle Bin", Icon: "trash-2", Color: "#fff7dd"}, "pc": {Name: "This PC", Icon: "monitor", Color: "#a7dcc0"}, "studio": {Name: "Studio", Icon: "shapes", Color: "#d7c6ff"}}
 	rects := c.s.DesktopRects(c.w, c.h)
+	factor := c.s.DesktopIconFactor()
+	iconBase := 44 * factor
+	labelSize := 12 * factor
 	drawIcon := func(item model.DesktopIconRect) {
 		a := specs[item.ID]
 		realFile, isFile := c.s.DesktopFileAt(item.ID)
@@ -39,46 +42,46 @@ func (c *canvas) desktop() {
 			c.dc.DrawRoundedRectangle(r.X+2, r.Y-3, r.W-4, r.H, 14)
 			c.dc.Fill()
 		}
-		size := 44.
+		size := iconBase
 		if !c.s.ReducedMotion {
 			size *= 1 - .075*press
 		}
 		if isFile {
 			if realFile.Entry.Dir {
-				c.folder(r.X+r.W/2-22, r.Y, 44, "")
-			} else if c.nativeIcon(item.ID, r.X+r.W/2-22, r.Y, 44) {
+				c.folder(r.X+r.W/2-iconBase/2, r.Y, iconBase, "")
+			} else if c.nativeIcon(item.ID, r.X+r.W/2-iconBase/2, r.Y, iconBase) {
 				// Local application instances use their original resource,
 				// keyed by Desktop identity, not extension or display name.
 			} else if model.IconInstanceExt(realFile.Entry.Name) {
 				// No icon resource yet: distinguish an app/shortcut from
 				// an ordinary blank document while the async load runs.
-				c.icon("external-link", r.X+r.W/2-18, r.Y+4, 36, "#fcfff9")
+				c.icon("external-link", r.X+r.W/2-18*factor, r.Y+4*factor, 36*factor, "#fcfff9")
 			} else {
 				if im := c.s.Explorer.TypeIcons.GetOrRequest(realFile.Entry.Name, c.s.NativeMode && c.s.Explorer.Async); im != nil {
-					c.drawThumbnail(im, model.Rect{X: r.X + r.W/2 - 20, Y: r.Y + 2, W: 40, H: 40})
+					c.drawThumbnail(im, model.Rect{X: r.X + r.W/2 - 20*factor, Y: r.Y + 2*factor, W: 40 * factor, H: 40 * factor})
 				} else {
 					// Native class icon first; semantic fallback remains legible
 					// without placing every file inside a decorative tile.
 					px := int((r.X + r.W/2) * c.scale)
-					py := int((r.Y + 22) * c.scale)
+					py := int((r.Y + 22*factor) * c.scale)
 					bg := c.im.RGBAAt(px, py)
 					ink := "#fcfff9"
 					if (int(bg.R)*2126+int(bg.G)*7152+int(bg.B)*722)/10000 > 154 {
 						ink = "#143b31"
 					}
-					c.icon(model.FileKindIcon(realFile.Entry.Name), r.X+r.W/2-19, r.Y+3, 38, ink)
+					c.icon(model.FileKindIcon(realFile.Entry.Name), r.X+r.W/2-19*factor, r.Y+3*factor, 38*factor, ink)
 				}
 			}
 		} else {
-			c.appTile(a, r.X+r.W/2-size/2, r.Y+(44-size)/2, size)
+			c.appTile(a, r.X+r.W/2-size/2, r.Y+(iconBase-size)/2, size)
 		}
 		label := a.Name
 		if isFile {
-			label = c.ellipsis(label, r.W-4, 12, 620)
+			label = c.ellipsis(label, r.W-4, labelSize, 620)
 		} else {
 			label = a.PresentationName()
 		}
-		c.opticalCentered(label, r.X+r.W/2, r.Y+60, 12, 620, "#fcfff9")
+		c.opticalCentered(label, r.X+r.W/2, r.Y+60*factor, labelSize, 620, "#fcfff9")
 		hitLabel := a.Name
 		if !isFile {
 			hitLabel = label

@@ -582,6 +582,9 @@ func Run(s *model.State) error {
 				h.prefStamp, _ = preferenceFileStamp(h.configPath)
 				h.wallpaperReload()
 			}
+			if s.DesktopLayer() {
+				h.readDesktopCheckpoint(false)
+			}
 		}
 		if shell {
 			h.refreshWindows()
