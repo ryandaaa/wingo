@@ -18,6 +18,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Touchpad diagnostic build failed' }
 go build -buildvcs=false -trimpath -ldflags '-s -w' -o dist/Measure-WinGo.exe ./cmd/measure-wingo
 if ($LASTEXITCODE -ne 0) { throw 'Performance diagnostic build failed' }
 if ($env:GITHUB_ACTIONS -eq 'true') {
+    $captionOut=Join-Path $PWD 'dist/caption-diagnostic-smoke.txt'
+    & (Join-Path $PSScriptRoot 'Check-Caption.ps1') -SampleCount 1 -IntervalMs 0 -OutputFile $captionOut
+    if (!(Test-Path $captionOut) -or @(Get-Content $captionOut).Count -lt 2) { throw 'Caption diagnostic smoke failed' }
     $measurementOut = Join-Path $PWD 'dist/measure-smoke'
     New-Item -ItemType Directory -Force $measurementOut | Out-Null
     & (Join-Path $PWD 'dist/Measure-WinGo.exe') -mode stock -warmup 0 -duration 1 -interval 1 -reps 1 -wingo (Join-Path $PWD 'dist/WinGo.exe') -out $measurementOut

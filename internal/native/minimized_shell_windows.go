@@ -95,13 +95,36 @@ func setMinimizedHidden(hide bool) {
 	// Session only, no SPIF_UPDATEINIFILE and no global registry changes.
 	pMinimizedSPI.Call(0x2c, uintptr(m.Size), uintptr(unsafe.Pointer(&m)), 0)
 }
+
+const minimizedCaptionTimer = 180
+
+func (h *host) canSweepMinimizedCaptions() bool {
+	return h.state.IndependentDock() && h.state.BrutalActive && h.smoke == nil &&
+		(!h.state.OverlayMulti || h.state.OverlayPrimary)
+}
 func (h *host) hideMinimizedCaptionStubs() {
-	if !h.state.IndependentDock() || !h.state.BrutalActive || h.smoke != nil ||
-		(h.state.OverlayMulti && !h.state.OverlayPrimary) || time.Since(h.minimizedArrangeLast) < time.Second ||
-		!h.minimizedArrangeBusy.CompareAndSwap(false, true) {
+	if !h.canSweepMinimizedCaptions() {
 		return
 	}
-	h.minimizedArrangeLast = time.Now()
+	h.minimizedSweep.Trigger(time.Now())
+	if !h.minimizedSweepTimer {
+		if id, _, _ := pSetTimer.Call(h.hwnd, minimizedCaptionTimer, 175, 0); id != 0 {
+			h.minimizedSweepTimer = true
+		}
+	}
+	h.tickMinimizedCaptionStubs()
+}
+func (h *host) tickMinimizedCaptionStubs() {
+	now := time.Now()
+	if !h.canSweepMinimizedCaptions() || !h.minimizedSweep.Pending(now) {
+		h.minimizedSweep.Stop()
+		pKillTimer.Call(h.hwnd, minimizedCaptionTimer)
+		h.minimizedSweepTimer = false
+		return
+	}
+	if !h.minimizedSweep.Due(now, h.minimizedArrangeBusy.Load()) || !h.minimizedArrangeBusy.CompareAndSwap(false, true) {
+		return
+	}
 	device, multi := h.dockMonitor.Device, h.state.OverlayMulti
 	go func() {
 		defer h.minimizedArrangeBusy.Store(false)
@@ -135,6 +158,12 @@ func (h *host) hideMinimizedCaptionStubs() {
 				pArrangeIconicWindows.Call(desktop)
 			}
 		}
+		if !stockShellAbsent() {
+			return
+		}
+		// DWM may still be finishing a rapid minimize/restore animation.
+		// Give the OS arrangement time to settle before considering a move.
+		time.Sleep(80 * time.Millisecond)
 		if !stockShellAbsent() {
 			return
 		}

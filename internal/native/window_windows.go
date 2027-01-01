@@ -238,7 +238,8 @@ type host struct {
 	windowDiscovery                                      windowDiscovery
 	topBarMaximizeAttempts                               map[uintptr]topBarMaximizeAttempt
 	minimizedArrangeBusy                                 atomic.Bool
-	minimizedArrangeLast                                 time.Time
+	minimizedSweep                                       model.MinimizedSweep
+	minimizedSweepTimer                                  bool
 	windowRefreshTimer                                   bool
 	iconLoader                                           appIconLoader
 	installedAppsResults                                 chan []model.App

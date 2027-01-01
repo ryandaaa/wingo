@@ -22,6 +22,11 @@ var eventCallback = syscall.NewCallback(func(hook uintptr, event uint32, hwnd ui
 			return 0
 		}
 	}
+	if event == 0x16 || event == 0x17 {
+		// A minimization burst needs its own bounded retry, independent
+		// of the slower app catalog/COM discovery worker.
+		pPostMessage.Call(h.hwnd, 0x8076, hwnd, 0)
+	}
 	if event == 3 {
 		pPostMessage.Call(h.hwnd, 0x8070, hwnd, 0)
 		return 0

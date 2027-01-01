@@ -1590,6 +1590,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.finishEjectInventory()
 		h.redraw(hwnd)
 		return 0
+	case 0x8076: // minimize start/end; coalesced caption settling scan
+		h.hideMinimizedCaptionStubs()
+		h.scheduleWindowRefresh(120)
+		return 0
 	case 0x8075:
 		h.finishPhotoFolder()
 		h.redraw(hwnd)
@@ -1630,6 +1634,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.redraw(hwnd)
 		return 0
 	case 0x0113:
+		if wp == minimizedCaptionTimer {
+			h.tickMinimizedCaptionStubs()
+			return 0
+		}
 		if wp == noteBodyWheelTimer {
 			h.tickNoteBodyWheel()
 			return 0
