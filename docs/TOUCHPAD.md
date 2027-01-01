@@ -28,3 +28,11 @@ go build -buildvcs=false -trimpath -ldflags "-s -w" -o Check-WinGo-Touchpad.exe 
 ```
 
 While it observes, repeat three-finger left/right/up/down and four-finger left/right, lifting all fingers between swipes. Standard Windows gestures remain enabled, so they may act as usual. This separate process registers only the Digitizer/Touchpad collection and unregisters on exit; it counts recognized events without performing them. The report has only aggregate counts and descriptor success, no contact position, device identifier, keyboard/mouse, personal filename, or persisted log. Run outside a RAM benchmark. A zero count cannot establish lack of hardware support.
+
+## Recovery foundation
+
+A separate, fixed-scope three-finger session lease has been implemented but is not enabled by the shell. It snapshots the original five per-user DWORD values, including absent values, in a durable recovery record before writing, verifies the journal, applies only the supported custom/no-action settings, checks each write, and restores after complete or partial transactions. If the user changes a setting externally, recovery preserves that different value rather than blindly overwriting it. Recovery retains the record if verification fails.
+
+The cache interface is private and used only for the known Windows 11 build 26100 mapping documented as a tested reference in WinRust; any other build or cache mismatch refuses takeover. A bounded same-executable helper checks the cache before the lease, refreshes/verifies it after, and is terminated on timeout, so private COM cannot hold the registry owner's recovery loop indefinitely. The helper cannot write registry settings. Actual cache behavior on the physical machine is not yet proven. Four-finger and two-finger settings are not modified.
+
+The standalone modes `-check-touchpad-settings` and `-restore-touchpad-settings` query or restore an existing exact journal as the normal user. Recovery is not an installer or permanent setting change. Future shell activation requires an explicitly opted-in verified session and independent recovery watchdog, plus a physical raw-input diagnostic.

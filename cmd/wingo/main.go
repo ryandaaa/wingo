@@ -31,6 +31,10 @@ func main() {
 	brutalRegistryGuard := flag.Bool("brutal-registry-guard", false, "internal elevated fixed-setting recovery guard")
 	checkShellSettings := flag.Bool("check-shell-settings", false, "read-only check of AutoRestartShell and pending recovery backup")
 	restoreShellSettings := flag.Bool("restore-shell-settings", false, "restore saved AutoRestartShell setting using administrator consent")
+	touchpadCacheCheck := flag.Bool("touchpad-cache-check", false, "internal bounded read-only gesture cache verification")
+	touchpadCacheRefresh := flag.Bool("touchpad-cache-refresh", false, "internal bounded refresh of verified gesture cache values")
+	checkTouchpadSettings := flag.Bool("check-touchpad-settings", false, "read-only check of three-finger settings and recovery backup")
+	restoreTouchpadSettings := flag.Bool("restore-touchpad-settings", false, "restore pending three-finger touchpad settings; no elevation")
 	brutalWatch := flag.Bool("brutal-watch", false, "internal recovery watchdog")
 	overlayBrutal := flag.Bool("overlay-brutal", false, "internal temporary shell child")
 	brutalTopBarHidden := flag.String("brutal-topbar-hidden", "", "internal session top bar hide event")
@@ -68,6 +72,32 @@ func main() {
 	disk := flag.Bool("disk", false, "open independent read-only Disk usage")
 	sandbox := flag.Bool("sandbox", false, "use temporary sample files instead of the real home folder")
 	flag.Parse()
+	if *touchpadCacheCheck || *touchpadCacheRefresh || *checkTouchpadSettings || *restoreTouchpadSettings {
+		if len(os.Args) != 2 {
+			os.Exit(2)
+		}
+		var err error
+		switch os.Args[1] {
+		case "-touchpad-cache-check":
+			err = native.RunTouchpadCacheHelper(false)
+		case "-touchpad-cache-refresh":
+			err = native.RunTouchpadCacheHelper(true)
+		case "-check-touchpad-settings":
+			err = native.CheckTouchpadGestureSettings()
+		case "-restore-touchpad-settings":
+			err = native.RestoreTouchpadGestureSettings()
+		default:
+			os.Exit(2)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			if *checkTouchpadSettings || *restoreTouchpadSettings {
+				native.ReportStartupError(err)
+			}
+			os.Exit(1)
+		}
+		return
+	}
 	if *recordCapture {
 		*capture = true
 	}
