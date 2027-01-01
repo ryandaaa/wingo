@@ -42,6 +42,8 @@ func (h *host) toggleTopBar() {
 		return
 	}
 	h.state.TopBarManuallyHidden = eventIsSet(ev)
+	h.topBarMaximizeAttempts = nil
+	h.scheduleWindowRefresh(120)
 	// Wake the guardian immediately to change the reserved work area.
 	if h.brutalBeat != 0 {
 		_ = windows.SetEvent(h.brutalBeat)

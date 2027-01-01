@@ -612,7 +612,7 @@ func (h *host) brutalTick() {
 		return
 	}
 	if h.state.OverlayMulti && !h.state.OverlayPrimary {
-		if !h.state.BrutalActive && h.brutalIsArmed() && stockShellAbsent() {
+		if !h.state.BrutalActive && h.brutalIsArmed() && stockShellAbsent() && h.brutalInitialWorkAreaReady() {
 			h.state.BrutalActive = true
 			h.syncTopBarHidden()
 			h.redraw(h.hwnd)
@@ -622,7 +622,7 @@ func (h *host) brutalTick() {
 		}
 		return
 	}
-	if h.brutalWinR || !h.brutalIsArmed() || !stockShellAbsent() {
+	if h.brutalWinR || !h.brutalIsArmed() || !stockShellAbsent() || !h.brutalInitialWorkAreaReady() {
 		return
 	}
 	n, _, _ := pRegisterHotkey.Call(h.hwnd, brutalRunID, hkWin|0x4000, 'R')

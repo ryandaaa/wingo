@@ -99,6 +99,7 @@ func (h *host) finishWindowDiscovery() {
 		}
 		h.reconcileWindows()
 		h.hideMinimizedCaptionStubs()
+		h.reconcileTopBarMaximized()
 		h.updateTiling(false)
 		if pending {
 			h.requestWindowDiscovery()

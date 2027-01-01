@@ -49,6 +49,9 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			h.dockMonitor.Handle = 0
 		}
 		if h.state.IndependentDock() && h.hwnd != 0 {
+			if msg == 0x001a && wp == 0x2f && h.state.UsesTopBar() {
+				h.scheduleWindowRefresh(40)
+			}
 			h.redraw(hwnd)
 			return 0
 		}

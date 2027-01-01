@@ -1,9 +1,26 @@
 package ui
 
-import "github.com/ryandaaa/wingo/internal/model"
+import (
+	"math"
+
+	"github.com/ryandaaa/wingo/internal/model"
+)
 
 func (c *canvas) topBar() {
 	d := model.TopBar(c.w)
+	name := c.s.Foreground
+	if name == "" {
+		name = "Desktop"
+	}
+	label := c.s.AppPresentation(name)
+	caption := c.s.Now.Format("Mon, Jan 2   15:04")
+	if d.Clock.W < 160 {
+		caption = c.s.Now.Format("15:04")
+	}
+	d.Active.W = min(d.Active.W, math.Ceil(c.measure(label, 13, 620))+43)
+	clockW := min(d.Clock.W, math.Ceil(c.measure(caption, 13, 650))+24)
+	d.Clock.X += (d.Clock.W - clockW) / 2
+	d.Clock.W = clockW
 	c.rr(0, 0, c.w, model.TopBarHeight, 0, c.p.Chrome)
 	c.paintTop = 0
 	control := func(r model.Rect, a, label string) {
@@ -40,17 +57,13 @@ func (c *canvas) topBar() {
 	c.dc.Fill()
 	c.dc.Pop()
 	finishStart()
-	name := c.s.Foreground
-	if name == "" {
-		name = "Desktop"
-	}
-	if d.Active.W >= 62 {
+	if d.Active.W >= 43 {
 		finish := c.beginPress(d.Active, "topbar:active")
 		if name != "Desktop" {
 			control(d.Active, "topbar:active", c.s.AppPresentation(name))
 		}
 		x := d.Active.X + 9
-		if !c.nativeIcon(name, x, d.Active.Y+5, 18) {
+		if !c.nativeIcon(name, x, d.Active.Y+(d.Active.H-18)/2, 18) {
 			ic := "monitor"
 			if name != "Desktop" {
 				ic = c.s.App(name).Icon
@@ -58,19 +71,16 @@ func (c *canvas) topBar() {
 					ic = "monitor"
 				}
 			}
-			c.icon(ic, x, d.Active.Y+5, 18, c.p.Ink)
+			c.icon(ic, x, d.Active.Y+(d.Active.H-18)/2, 18, c.p.Ink)
 		}
-		c.opticalText(c.ellipsis(c.s.AppPresentation(name), d.Active.W-42, 13, 620), x+25, d.Active.Y+d.Active.H/2, 13, 620, c.p.Ink)
+		visibleLabel := c.ellipsis(label, d.Active.W-43, 13, 620)
+		c.fixedLabelCentered(visibleLabel, x+25+c.measure(visibleLabel, 13, 620)/2, d.Active.Y+d.Active.H/2, 13, 620, c.p.Ink)
 		finish()
 	}
 	if d.Clock.W > 45 {
 		finish := c.beginPress(d.Clock, "topbar:calendar")
 		control(d.Clock, "topbar:calendar", "Calendar")
-		caption := c.s.Now.Format("Mon, Jan 2   15:04")
-		if d.Clock.W < 160 {
-			caption = c.s.Now.Format("15:04")
-		}
-		c.opticalCentered(caption, d.Clock.X+d.Clock.W/2, d.Clock.Y+d.Clock.H/2, 13, 650, c.p.Ink)
+		c.fixedLabelCentered(caption, d.Clock.X+d.Clock.W/2, d.Clock.Y+d.Clock.H/2, 13, 650, c.p.Ink)
 		finish()
 	}
 	finishTray := c.beginPress(d.Tray, "panel:Tray")

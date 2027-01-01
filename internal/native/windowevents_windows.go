@@ -14,6 +14,14 @@ var eventCallback = syscall.NewCallback(func(hook uintptr, event uint32, hwnd ui
 	if h == nil || h.hwnd == 0 || hwnd == 0 || hwnd == h.hwnd || objectID != 0 || childID != 0 {
 		return 0
 	}
+	if event == 0x800b {
+		if !h.state.TopBarVisible() {
+			return 0
+		}
+		if z, _, _ := pIsZoomed.Call(hwnd); z == 0 {
+			return 0
+		}
+	}
 	if event == 3 {
 		pPostMessage.Call(h.hwnd, 0x8070, hwnd, 0)
 		return 0
@@ -28,7 +36,11 @@ var eventCallback = syscall.NewCallback(func(hook uintptr, event uint32, hwnd ui
 
 func (h *host) hookEvents() {
 	// Out-of-context hooks receive WinEvents only; no injection, global key interception or shell replacement.
-	for _, r := range [][2]uintptr{{3, 3}, {0x0a, 0x0b}, {0x8000, 0x8003}} {
+	ranges := [][2]uintptr{{3, 3}, {0x0a, 0x0b}, {0x8000, 0x8003}}
+	if h.state.OverlayBrutal && h.state.IndependentDock() {
+		ranges = append(ranges, [2]uintptr{0x800b, 0x800b}, [2]uintptr{0x16, 0x17})
+	}
+	for _, r := range ranges {
 		if x, _, _ := pSetWinEvent.Call(r[0], r[1], 0, eventCallback, 0, 0, 2); x != 0 {
 			h.eventHooks = append(h.eventHooks, x)
 		}

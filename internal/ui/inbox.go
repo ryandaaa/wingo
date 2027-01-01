@@ -21,7 +21,7 @@ func (c *canvas) inbox() {
 	weeks := (first + days + 6) / 7
 	if c.s.InboxCalendar {
 		// A dedicated calendar does not reserve space for notice cards.
-		height = 198 + float64(weeks)*37
+		height = 208 + float64(weeks)*37
 	}
 	r := c.panelRect(false, 410, height)
 	calendarOnly := c.s.InboxCalendar
@@ -47,7 +47,7 @@ func (c *canvas) inbox() {
 			}
 		}
 	}
-	combinedNeeded := header + noticesNeeded + 58 + 66 + float64(weeks)*37
+	combinedNeeded := header + noticesNeeded + 58 + 76 + float64(weeks)*37
 	// At laptop sizes keep the two views independent, including when
 	// removing the dock frees just enough height for a cramped calendar.
 	compact := r.H < 470 || (c.s.NativeMode && r.H < max(600., combinedNeeded))
@@ -85,7 +85,7 @@ func (c *canvas) inbox() {
 			rowH = 20
 		}
 	}
-	calendarHeight := 66 + float64(weeks)*rowH
+	calendarHeight := 76 + float64(weeks)*rowH
 	top := y + 49
 	if c.s.NativeMode && !calendarOnly {
 		left := c.p.Paper
@@ -144,7 +144,7 @@ func (c *canvas) inbox() {
 	}
 	// Calendar and focus remain usable even on compact work areas.
 	if footer-top < calendarHeight {
-		rowH = max(10., (footer-top-57)/float64(weeks))
+		rowH = max(10., (footer-top-67)/float64(weeks))
 	}
 	if footer-top >= 95 {
 		c.txt(c.s.Month.Format("January 2006"), x, top+17, 16, 750, c.p.Ink)
@@ -153,12 +153,12 @@ func (c *canvas) inbox() {
 		yy0 := top + 45
 		col := w / 7
 		for i, d := range []string{"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"} {
-			c.center(d, x+(float64(i)+.5)*col, yy0, 11, 400, c.p.Sub)
+			c.fixedLabelCentered(d, x+(float64(i)+.5)*col, yy0, 11, 400, c.p.Sub)
 		}
 		for i := 1; i <= days; i++ {
 			k := first + i - 1
 			xx := x + (float64(k%7)+.5)*col
-			yy := yy0 + 22 + float64(k/7)*rowH
+			yy := yy0 + 32 + float64(k/7)*rowH
 			current := c.s.Now.Year() == c.s.Month.Year() && c.s.Now.Month() == c.s.Month.Month() && c.s.Now.Day() == i
 			ink := c.p.Ink
 			if current {
@@ -171,7 +171,7 @@ func (c *canvas) inbox() {
 			if rowH < 24 {
 				size = 10
 			}
-			c.center(fmt.Sprint(i), xx, yy, size, 620, ink)
+			c.fixedLabelCentered(fmt.Sprint(i), xx, yy, size, 620, ink)
 		}
 	}
 	label, action := "25 min", "Start focus"

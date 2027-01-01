@@ -230,6 +230,7 @@ type host struct {
 	globalWindows                                        []windowApp
 	globalDiscovery                                      bool
 	windowDiscovery                                      windowDiscovery
+	topBarMaximizeAttempts                               map[uintptr]topBarMaximizeAttempt
 	windowRefreshTimer                                   bool
 	iconLoader                                           appIconLoader
 	installedAppsResults                                 chan []model.App
