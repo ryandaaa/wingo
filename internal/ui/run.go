@@ -139,17 +139,28 @@ func (c *canvas) shortcutsPanel() {
 				status = "Conflict"
 			}
 		}
+		_, customized := s.ShortcutOverrides[v.Name]
+		canReset := customized && !(s.OverlayBrutal && (v.Name == "Run" || v.Name == "Task Manager")) && w >= 360
+		reserve := 0.
+		if canReset {
+			reserve = 36
+		}
 		kw := min(w*.45, c.measure(keys, 12, 500)+20)
-		kx := q.Right() - kw - 106
+		kx := q.Right() - kw - 106 - reserve
 		c.rr(kx, q.Y+9, kw, 24, 8, c.p.Soft)
 		c.opticalCentered(c.ellipsis(keys, kw-12, 12, 500), kx+kw/2, q.Y+21, 12, 500, c.p.Ink)
 		if s.ShortcutEdit == v.Name {
 			status = "Recording…"
 		}
-		c.rightText(status, q.Right()-13, c.opticalBaseline(q.Y+21, 12, 400), 12, 400, c.p.Sub)
+		c.rightText(status, q.Right()-13-reserve, c.opticalBaseline(q.Y+21, 12, 400), 12, 400, c.p.Sub)
 		finish()
 		if !(s.OverlayBrutal && (v.Name == "Run" || v.Name == "Task Manager")) {
-			c.hit(q, "shortcut:edit:"+v.Name, "Record "+v.Name)
+			editRect := q
+			editRect.W -= reserve
+			c.hit(editRect, "shortcut:edit:"+v.Name, "Record "+v.Name)
+		}
+		if canReset {
+			c.button(model.Rect{X: q.Right() - 34, Y: q.Y + 5, W: 29, H: 32}, "shortcut:reset:"+v.Name, "", "refresh-cw", c.p.Soft)
 		}
 		y += 45
 	}

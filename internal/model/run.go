@@ -104,10 +104,35 @@ func (v ShortcutChord) Label() string {
 	}
 	return strings.Join(append(k, name), " + ")
 }
+
+// Custom shortcuts cannot take over the shell's switch, top-bar, or recovery
+// chords. Run's ordinary default is still allowed for its own action.
+func (v ShortcutChord) AllowedFor(name string) bool {
+	if !v.Valid() {
+		return false
+	}
+	if v.Key == 0x09 && (v.Mods&1 != 0 || v.Mods&8 != 0) {
+		return false
+	}
+	if v.Mods == 8 && v.Key == 0x7a || v.Mods == 7 && v.Key == 0x7b {
+		return false
+	}
+	if v.Mods == 3 && v.Key == 'R' && name != "Run" {
+		return false
+	}
+	if v.Mods == 8 {
+		defaultOwner := map[uint32]string{'R': "Run", 'E': "Files", 'I': "Studio", 'D': "Show desktop", 'S': "Search", 'Q': "Close window"}
+		if owner, ok := defaultOwner[v.Key]; ok && owner != name {
+			return false
+		}
+	}
+	return true
+}
+
 func CleanShortcutChords(in map[string]ShortcutChord) map[string]ShortcutChord {
 	out := map[string]ShortcutChord{}
 	for _, name := range []string{"Search", "Run", "Files", "Studio", "Screenshot", "Clipboard", "Task Manager", "Emoji", "Show desktop", "Close window"} {
-		if v, ok := in[name]; ok && v.Valid() {
+		if v, ok := in[name]; ok && v.AllowedFor(name) {
 			out[name] = v
 		}
 	}

@@ -206,7 +206,7 @@ func MergePreferences(base, desired Preferences, action string) Preferences {
 	case strings.HasPrefix(action, "shortcut:set:"):
 		name := strings.TrimPrefix(action, "shortcut:set:")
 		base.ShortcutOverrides = CleanShortcutChords(base.ShortcutOverrides)
-		if v, ok := desired.ShortcutOverrides[name]; ok && v.Valid() {
+		if v, ok := desired.ShortcutOverrides[name]; ok && v.AllowedFor(name) {
 			base.ShortcutOverrides[name] = v
 		} else {
 			delete(base.ShortcutOverrides, name)

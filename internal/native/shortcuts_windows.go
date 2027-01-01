@@ -37,14 +37,24 @@ var winGoHotkeys = []hotkeyDefinition{
 	{"Close window", "close-window", []hotkeyChoice{{"Win + Q", hkWin, 'Q'}, {"Ctrl + Alt + Q", hkCtrl | hkAlt, 'Q'}}},
 }
 
+func defaultHotkeyChoices(v hotkeyDefinition, brutal bool) []hotkeyChoice {
+	if brutal && v.action == "tasks" {
+		return v.choices[1:]
+	}
+	if !brutal && (v.action == "show-desktop" || v.action == "close-window") {
+		return v.choices[1:]
+	}
+	return v.choices
+}
+
 func (h *host) shortcutRows() {
 	if h.state.ShortcutsEnabled {
 		return
 	}
 	h.state.ShortcutBindings = nil
 	for _, v := range winGoHotkeys {
-		requested := v.choices[0].label
-		if chord, ok := h.state.ShortcutOverrides[v.name]; ok {
+		requested := defaultHotkeyChoices(v, h.state.OverlayBrutal)[0].label
+		if chord, ok := h.state.ShortcutOverrides[v.name]; ok && !(h.state.OverlayBrutal && (v.action == "run" || v.action == "tasks")) {
 			requested = chord.Label()
 		}
 		row := model.ShortcutBinding{Name: v.name, Requested: requested}
@@ -67,10 +77,7 @@ func (h *host) enableShortcuts() {
 	h.state.ShortcutsEnabled = true
 	h.shortcutRegs = map[int]hotkeyChoice{}
 	for i, v := range winGoHotkeys {
-		choices := v.choices
-		if !h.state.OverlayBrutal && (v.action == "show-desktop" || v.action == "close-window") {
-			choices = choices[1:]
-		}
+		choices := defaultHotkeyChoices(v, h.state.OverlayBrutal)
 		if chord, ok := h.state.ShortcutOverrides[v.name]; ok {
 			choices = []hotkeyChoice{{chord.Label(), uintptr(chord.Mods), uintptr(chord.Key)}}
 		}
@@ -139,6 +146,10 @@ func (h *host) shortcutAction(a string) bool {
 			h.enableShortcuts()
 		}
 	default:
+		if name, ok := strings.CutPrefix(a, "shortcut:reset:"); ok {
+			h.resetShortcut(name)
+			return true
+		}
 		if name, ok := strings.CutPrefix(a, "shortcut:edit:"); ok {
 			if h.state.OverlayBrutal && (name == "Run" || name == "Task Manager") {
 				h.state.ShortcutMessage = "Recovery shortcuts are fixed during temporary shell"
@@ -157,6 +168,80 @@ func (h *host) shortcutAction(a string) bool {
 	}
 	return true
 }
+
+// Reset a single override without disturbing other registrations. A
+// conflicting default leaves the old working binding in place.
+func (h *host) resetShortcut(name string) {
+	s := h.state
+	if s.OverlayBrutal && (name == "Run" || name == "Task Manager") {
+		s.ShortcutMessage = "Recovery shortcuts are fixed during temporary shell"
+		return
+	}
+	if _, ok := s.ShortcutOverrides[name]; !ok {
+		return
+	}
+	i := -1
+	for j, v := range winGoHotkeys {
+		if v.name == name {
+			i = j
+			break
+		}
+	}
+	if i < 0 {
+		return
+	}
+	choices := defaultHotkeyChoices(winGoHotkeys[i], s.OverlayBrutal)
+	id := uintptr(500 + i)
+	if s.ShortcutsEnabled {
+		if i >= len(s.ShortcutBindings) {
+			return
+		}
+		prior, had := h.shortcutRegs[i]
+		if had {
+			if r, _, _ := pUnregisterHotkey.Call(h.hwnd, id); r == 0 {
+				s.ShortcutMessage = "Could not release current shortcut"
+				return
+			}
+		}
+		var chosen hotkeyChoice
+		for _, k := range choices {
+			if n, _, _ := pRegisterHotkey.Call(h.hwnd, id, k.mods|0x4000, k.key); n != 0 {
+				chosen = k
+				break
+			}
+		}
+		if chosen.key == 0 && had {
+			if n, _, _ := pRegisterHotkey.Call(h.hwnd, id, prior.mods|0x4000, prior.key); n == 0 {
+				delete(h.shortcutRegs, i)
+				s.ShortcutBindings[i].Registered = false
+				s.ShortcutBindings[i].Actual = ""
+				s.ShortcutMessage = "Default conflicts; previous binding could not be restored"
+			} else {
+				s.ShortcutMessage = "Default conflicts; kept current shortcut"
+			}
+			h.refreshBrutalShortcutMask()
+			return
+		}
+		row := &s.ShortcutBindings[i]
+		row.Requested = choices[0].label
+		row.Actual = chosen.label
+		row.Registered = chosen.key != 0
+		if row.Registered {
+			h.shortcutRegs[i] = chosen
+		} else {
+			delete(h.shortcutRegs, i)
+		}
+	}
+	delete(s.ShortcutOverrides, name)
+	s.ShortcutEdit = ""
+	s.ShortcutMessage = "Default restored for " + name
+	h.savePreferences("shortcut:set:" + name)
+	if !s.ShortcutsEnabled {
+		h.shortcutRows()
+	}
+	h.refreshBrutalShortcutMask()
+}
+
 func (h *host) openShortcutSearch() {
 	h.stopSwitchFocus()
 	h.closeWindowSwitcher()
@@ -245,6 +330,15 @@ func (h *host) captureShortcutKey(wp uintptr) bool {
 		return true
 	}
 	name := s.ShortcutEdit
+	if s.OverlayBrutal && (name == "Run" || name == "Task Manager") {
+		s.ShortcutEdit = ""
+		s.ShortcutMessage = "Recovery shortcuts are fixed during temporary shell"
+		return true
+	}
+	if !chord.AllowedFor(name) {
+		s.ShortcutMessage = "Reserved for switching or recovery"
+		return true
+	}
 	i := -1
 	for j, v := range winGoHotkeys {
 		if v.name == name {

@@ -44,3 +44,20 @@ func TestCloseWindowAndShowDesktopShortcutPreferences(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestShortcutRecoveryChordsAndResetMerge(t *testing.T) {
+	for _, c := range []ShortcutChord{{Mods: 8, Key: 0x7a}, {Mods: 7, Key: 0x7b}, {Mods: 1, Key: 9}, {Mods: 5, Key: 9}, {Mods: 8, Key: 9}, {Mods: 8, Key: 'R'}, {Mods: 3, Key: 'R'}} {
+		if c.AllowedFor("Files") {
+			t.Fatal("reserved shortcut accepted", c)
+		}
+	}
+	if !(ShortcutChord{Mods: 3, Key: 'R'}).AllowedFor("Run") {
+		t.Fatal("own run default rejected")
+	}
+	base := Preferences{ShortcutOverrides: map[string]ShortcutChord{"Files": {Mods: 3, Key: 'J'}, "Search": {Mods: 3, Key: 'K'}}}
+	desired := Preferences{}
+	got := MergePreferences(base, desired, "shortcut:set:Files")
+	if _, ok := got.ShortcutOverrides["Files"]; ok || len(got.ShortcutOverrides) != 1 || got.ShortcutOverrides["Search"].Key != 'K' {
+		t.Fatal(got.ShortcutOverrides)
+	}
+}
