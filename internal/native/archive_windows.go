@@ -120,8 +120,8 @@ func (h *host) archiveExtract() {
 func (h *host) archiveAction(a string) bool {
 	if a == "archive:open-selected" {
 		p := h.state.Explorer.Tab().Current.Selected
-		if model.IsBrowseArchive(p) {
-			h.launchSurface("archive", p)
+		if model.IsPortableArchive(p) {
+			h.launchBundledSevenZip(p)
 		}
 		return true
 	}

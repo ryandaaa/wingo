@@ -32,6 +32,9 @@ func (h *host) launchSurface(mode string, browse string) bool {
 	return true
 }
 func (h *host) launchInternal(name string) bool {
+	if name == "7-Zip" || name == "Archives" {
+		return h.launchBundledSevenZip("")
+	}
 	if name == "Windows Settings" || name == "Settings" {
 		return h.systemAction("system-settings:home")
 	}
@@ -44,8 +47,6 @@ func (h *host) launchInternal(name string) bool {
 		mode = "clipboard"
 	case "Screenshot":
 		mode = "capture"
-	case "Archives":
-		mode = "archives"
 	case "Notes":
 		mode = "notes"
 	case "Photos":

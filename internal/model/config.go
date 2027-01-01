@@ -50,7 +50,7 @@ func (s *State) ApplyPreferences(p Preferences) {
 		s.QuickTiles = CleanQuickTiles(p.QuickTiles)
 	}
 	if p.DockPinned != nil {
-		s.DockPinned = cleanPins(p.DockPinned)
+		s.DockPinned = cleanPins(migrateArchivePins(p.DockPinned))
 	}
 	s.Photo.Favorites = CleanPhotoPaths(p.PhotoFavorites, 128)
 	s.ShortcutOverrides = CleanShortcutChords(p.ShortcutOverrides)
@@ -69,6 +69,9 @@ func (s *State) ApplyPreferences(p Preferences) {
 		seen := map[string]bool{}
 		s.Pinned = nil
 		for _, n := range p.Pinned {
+			if n == "Archives" {
+				n = "7-Zip"
+			}
 			if n != "" && !seen[n] && len(s.Pinned) < 128 {
 				seen[n] = true
 				s.Pinned = append(s.Pinned, n)

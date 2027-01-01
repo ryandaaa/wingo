@@ -78,7 +78,7 @@ Other included tools are intentionally modest:
 | Tool | What it does |
 | :--- | :--- |
 | **photos.** | A local image viewer with zoom, pan, rotation, neighboring images and gallery views. |
-| **archives.** | Browse supported local archives and explicitly extract files. ZIP creation is available from Files. |
+| **7-Zip Portable** | The original portable 7-Zip application handles archive browsing and extraction. ZIP creation remains available from Files. |
 | **screenshot.** | Capture a region, window or screen; copy or save the result. Experimental local recording is also included. |
 | **clipboard.** | An optional, current-session text history that can be stopped and cleared. |
 | **task manager.** | Inspect processes and resource statistics; selected actions require confirmation. |
@@ -114,10 +114,12 @@ No installer, startup entry, permanent shell change or elevation is needed for t
 .\WinGo.exe -calc
 .\WinGo.exe -disk
 .\WinGo.exe -tasks
-.\WinGo.exe -archives
+.\7-ZipPortable\7-ZipPortable.exe # included in complete preview package
 .\WinGo.exe -capture
 .\WinGo.exe -clipboard
 ```
+
+7-Zip Portable is separately distributed, not a WinGo reimplementation. Prepare it with [scripts/bundle-7zip.py](scripts/bundle-7zip.py) and the pinned PortableApps installer; the package keeps its licenses and source links. WinGo does not install 7-Zip or change file associations. The PortableApps launcher restores its temporary registry preferences after normal exit.
 
 Browse a selected folder in read-only mode:
 

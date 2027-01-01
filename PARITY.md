@@ -9,7 +9,7 @@ WinGo is an independent native Go implementation, informed by the behavior of Wi
 | System controls | Brightness, sound, media, Wi-Fi, Bluetooth, calendar, notifications where supported | Per-device capabilities and permission limitations |
 | Applications | Shortcuts and AppsFolder/UWP activation, bounded icon cache, explicit-app Recent/Frequent destinations | Packaged activation, shell document lists and icons unverified on physical Windows; exact pinned membership unavailable |
 | Files | List/grid/columns, vertical tabs, scoped mutation, history, details, verified safe eject action | Windows drag/drop, shell dialogs, removable hardware and edge cases need physical QA |
-| Built-ins | Notes, Photos (native TIFF/ICO and optional installed HEIF codecs), Calculator (standard, scientific, offline converter and exact programmer modes), Task Manager, Disk Usage, Archives, Capture, Clipboard and inspection tools | Earlier builds tested; full feature verification incomplete |
+| Built-ins | Notes, Photos (native TIFF/ICO and optional installed HEIF codecs), Calculator (standard, scientific, offline converter and exact programmer modes), Task Manager, Disk Usage, Capture, Clipboard and inspection tools | Earlier builds tested; full feature verification incomplete |
 | Tray | Strict model and dormant owner-validated adapter | Live third-party registration/callbacks not enabled |
 | Touchpad | Verified input decoder, diagnostic, experimental opt-in three-finger session with watchdog recovery | Physical recognition/cache suppression and restoration unverified; four-finger takeover disabled; ordinary modes unchanged |
 | Production logon | Design/readiness gate only | No permanent shell registration or production installation |
@@ -23,7 +23,7 @@ The active target is the desktop shell itself: desktop, top bar, input,
 window management, Files, search, quick settings, recovery and eventual
 production readiness. Task Manager and the existing Notes, Calculator and Photos can improve when needed.
 Local audio and video playback belong to the separate Nada and Tonton apps;
-WinGo retains system media-session controls in Quick Settings, not a player. Existing utilities
+WinGo retains system media-session controls in Quick Settings, not a player. Archive management uses the separately bundled 7-Zip Portable application, not a new WinGo Archives window. Existing utilities
 remain available and receive defect fixes, but this pass does not expand
 screen recording/advanced capture, advanced archive formats/encryption,
 disk cleanup, registry/event/device/disk management, weather/GPU widgets,

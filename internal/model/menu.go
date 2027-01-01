@@ -168,8 +168,8 @@ func (s *State) Context(action string, x, y float64) {
 		if item, ok := s.ShellFileEntry(); ok && CanOpenWith(item) {
 			items = append(items[:1], append([]MenuItem{{"Open with…", "external-link", "shell-file:open-with"}}, items[1:]...)...)
 		}
-		if len(s.Explorer.SelectedPaths()) == 1 && IsBrowseArchive(p) {
-			items = append(items, MenuItem{"Browse archive in WinGo", "folder-open", "archive:open-selected"})
+		if len(s.Explorer.SelectedPaths()) == 1 && IsPortableArchive(p) {
+			items = append(items, MenuItem{"Open in 7-Zip", "folder-open", "archive:open-selected"})
 		}
 		if len(s.Explorer.SelectedPaths()) == 1 {
 			switch strings.ToLower(filepath.Ext(p)) {

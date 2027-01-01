@@ -98,7 +98,7 @@ func (h *host) dockDropAt(px, py float64) string {
 		return ""
 	}
 	switch n {
-	case "Files", "Photos", "Notes", "Archives":
+	case "Files", "Photos", "Notes", "Archives", "7-Zip":
 		return n
 	case "Studio", "Settings", "Windows Settings", "Calculator", "Task Manager", "Registry Editor", "Event Viewer", "Device Manager", "Disk usage", "Screenshot", "Clipboard":
 		return ""
@@ -328,11 +328,11 @@ func (h *host) launchDroppedPaths(name string, paths []string) error {
 			return errors.New(h.state.Status)
 		}
 		return nil
-	case "Archives":
-		if len(paths) != 1 || stats[0].IsDir() || !model.IsBrowseArchive(paths[0]) {
+	case "Archives", "7-Zip":
+		if len(paths) != 1 || stats[0].IsDir() || !model.IsPortableArchive(paths[0]) {
 			return errors.New("Drop one supported archive")
 		}
-		h.launchSurface("archive", paths[0])
+		h.launchBundledSevenZip(paths[0])
 		if h.state.Status != "" {
 			return errors.New(h.state.Status)
 		}
