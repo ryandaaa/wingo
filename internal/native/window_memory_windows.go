@@ -25,7 +25,7 @@ func (h *host) ownWindowMemoryEligible() bool {
 		h.configPath != "" && !windows.GetCurrentProcessToken().IsElevated()
 }
 func (h *host) normalOwnWindow() bool {
-	if h.windowMemoryPath == "" || h.state == nil || h.hwnd == 0 || h.state.Window == "Photo" && h.state.Photo.Fullscreen {
+	if h.windowMemoryPath == "" || h.state == nil || h.hwnd == 0 || h.filesFull != nil || h.state.Window == "Photo" && h.state.Photo.Fullscreen {
 		return false
 	}
 	if zoomed, _, _ := pIsZoomed.Call(h.hwnd); zoomed != 0 {
@@ -147,7 +147,7 @@ func (h *host) restoreOwnWindowGeometryRecord(saved model.WindowMemory) uintptr 
 // remembered maximized state is restored. Fullscreen Photos deliberately
 // leaves the previous saved geometry alone. No foreign HWND is ever touched.
 func (h *host) saveOwnWindowGeometry() {
-	if !h.ownWindowMemoryEligible() || h.windowMemoryPath == "" || h.state.Window == "Photo" && h.state.Photo.Fullscreen {
+	if !h.ownWindowMemoryEligible() || h.windowMemoryPath == "" || h.filesFull != nil || h.state.Window == "Photo" && h.state.Photo.Fullscreen {
 		return
 	}
 	h.observeOwnWindowGeometry(true)

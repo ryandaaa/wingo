@@ -446,7 +446,11 @@ func (c *canvas) explorer() {
 			label = "Drop into " + filepath.Base(c.s.FilesDropTarget)
 		}
 	}
-	c.opticalText(c.ellipsis(label, max(50, r.W*.55), 11, 400), r.X+16, r.Bottom()-14, 11, 400, c.p.Sub)
+	labelW := max(50, r.W*.55)
+	if c.s.FilesFullscreen {
+		labelW = min(labelW, max(50, r.W-350))
+	}
+	c.opticalText(c.ellipsis(label, labelW, 11, 400), r.X+16, r.Bottom()-14, 11, 400, c.p.Sub)
 	mode := "Preview workspace"
 	if ex.ReadOnly {
 		mode = "Read-only filesystem"
@@ -457,7 +461,13 @@ func (c *canvas) explorer() {
 	if ex.NamespaceKey() != "" {
 		mode = "Windows shell namespace"
 	}
-	c.rightText(mode, r.Right()-16, c.opticalBaseline(r.Bottom()-14, 11, 400), 11, 400, c.p.Sub)
+	if c.s.FilesFullscreen {
+		exit := model.Rect{X: r.Right() - 144, Y: r.Bottom() - 27, W: 136, H: 24}
+		c.button(exit, "files:fullscreen", "Exit fullscreen (F11)", "", c.p.Soft)
+		c.rightText(mode, exit.X-12, c.opticalBaseline(r.Bottom()-14, 11, 400), 11, 400, c.p.Sub)
+	} else {
+		c.rightText(mode, r.Right()-16, c.opticalBaseline(r.Bottom()-14, 11, 400), 11, 400, c.p.Sub)
+	}
 }
 
 func (c *canvas) pathCrumbs(path string, x, cy, width float64) {

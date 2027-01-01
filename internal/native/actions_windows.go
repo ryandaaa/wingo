@@ -22,6 +22,9 @@ func (h *host) systemAction(a string) bool {
 	if h.shellFileAction(a) {
 		return true
 	}
+	if h.filesFullAction(a) {
+		return true
+	}
 	if h.lookAction(a) {
 		return true
 	}

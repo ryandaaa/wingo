@@ -89,6 +89,9 @@ type powerStatus struct {
 }
 
 type host struct {
+	filesFull                                            *filesFullSnapshot
+	filesFullRecoveryPending                             bool
+	filesFullBusy                                        bool
 	sidebarDrag                                          sidebarDrag
 	powerBefore                                          model.PowerMode
 	liveJob                                              *liveFileProgress
@@ -703,7 +706,7 @@ func Run(s *model.State) error {
 		if r == 0 {
 			break
 		}
-		if h.filesContextKey(m) || h.libraryKey(m) || h.noteKey(m) {
+		if h.filesContextKey(m) || h.filesFullscreenKey(m) || h.libraryKey(m) || h.noteKey(m) {
 			continue
 		}
 		pTranslate.Call(uintptr(unsafe.Pointer(&m)))

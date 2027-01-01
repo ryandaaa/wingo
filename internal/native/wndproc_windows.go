@@ -51,6 +51,11 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	case 0x007e, 0x001a: // display/settings changed
 		if msg == 0x007e {
 			h.dockMonitor.Handle = 0
+			if h.filesFull != nil && !h.filesFullBusy {
+				h.checkFilesFullscreen(true)
+				h.redraw(hwnd)
+				return 0
+			}
 		}
 		if h.state.IndependentDock() && h.hwnd != 0 {
 			if msg == 0x001a && wp == 0x2f && h.state.UsesTopBar() {
@@ -318,6 +323,11 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		}
 		return 0
 	case 0x02E0:
+		if h.filesFull != nil && !h.filesFullBusy {
+			h.checkFilesFullscreen(true)
+			h.redraw(hwnd)
+			return 0
+		}
 		if h.state.IndependentDock() {
 			if h.hwnd != 0 {
 				h.redraw(hwnd)
@@ -1750,6 +1760,9 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			return 0
 		}
 		if wp == 5 {
+			if h.filesFull != nil {
+				h.checkFilesFullscreen(false)
+			}
 			if h.state.IndependentDesktop() {
 				if err := h.alignOverlayDesktop(); err != nil {
 					pPostMessage.Call(hwnd, 0x0010, 0, 0)

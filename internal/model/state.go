@@ -55,6 +55,7 @@ type DeviceState struct {
 	Available                                 bool
 }
 type State struct {
+	FilesFullscreen                                                                                           bool
 	LegacyTrayEnabled                                                                                         bool
 	LegacyTrayItems                                                                                           []LegacyTrayItem
 	LegacyTrayScroll                                                                                          int

@@ -128,6 +128,9 @@ func (c *canvas) detailsPane(r model.Rect) float64 {
 func (c *canvas) compactFilesInspector(r model.Rect) {
 	header := model.Rect{X: r.X + 8, Y: r.Y + 8, W: r.W - 16, H: 36}
 	c.inspectorHeader(header)
+	if c.s.FilesFullscreen {
+		c.button(model.Rect{X: header.Right() - 176, Y: header.Y, W: 136, H: 30}, "files:fullscreen", "Exit fullscreen (F11)", "", c.p.Soft)
+	}
 	width := max(1., min(440., r.W-28))
 	view := model.Rect{X: r.X + (r.W-width)/2, Y: r.Y + 48, W: width, H: max(0, r.H-66)}
 	ex := &c.s.Explorer
