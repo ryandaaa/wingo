@@ -55,38 +55,15 @@ func newTopBarWorkLease(device string) topBarWorkLease {
 	if px == 0 {
 		return topBarWorkLease{}
 	}
-	work := m.Info.Work
-	// Release the stock taskbar's exact edge only. Preserve unrelated reserved
-	// edges, and do not assume a custom appbar belongs to Explorer.
-	tray, _ := stockShellSnapshot()
-	var t rect
-	if tray != 0 {
-		if n, _, _ := pWindowRect.Call(tray, uintptr(unsafe.Pointer(&t))); n != 0 {
-			mon := m.Info.Monitor
-			if t.L <= mon.L && t.R >= mon.R {
-				if t.T == work.B && t.B >= mon.B {
-					work.B = mon.B
-				}
-				if t.B == work.T && t.T <= mon.T {
-					work.T = mon.T
-				}
-			}
-			if t.T <= mon.T && t.B >= mon.B {
-				if t.L == work.R && t.R >= mon.R {
-					work.R = mon.R
-				}
-				if t.R == work.L && t.L <= mon.L {
-					work.L = mon.L
-				}
-			}
-		}
-	}
-	bounds := model.ReserveTopBar(asBounds(m.Info.Monitor), asBounds(work), px)
-	desired := rect{bounds.Left, bounds.Top, bounds.Right, bounds.Bottom}
-	if desired.R <= desired.L || desired.B <= desired.T {
+	bars, e := verifiedStockTrayRects()
+	if e != nil {
 		return topBarWorkLease{}
 	}
-	return topBarWorkLease{Device: device, Handle: m.Handle, TopBarPixels: px, Monitor: m.Info.Monitor, Original: m.Info.Work, Base: work, Desired: desired, Valid: true}
+	plan, e := model.PlanShellWorkArea(model.BrutalMonitor{Device: m.Device, Primary: m.Info.Flags&1 != 0, Bounds: asBounds(m.Info.Monitor), Work: asBounds(m.Info.Work), TopBarPixels: px}, bars)
+	if e != nil {
+		return topBarWorkLease{}
+	}
+	return topBarWorkLease{Device: device, Handle: m.Handle, TopBarPixels: px, Monitor: m.Info.Monitor, Original: rect{plan.Original.Left, plan.Original.Top, plan.Original.Right, plan.Original.Bottom}, Base: rect{plan.Base.Left, plan.Base.Top, plan.Base.Right, plan.Base.Bottom}, Desired: rect{plan.Desired.Left, plan.Desired.Top, plan.Desired.Right, plan.Desired.Bottom}, Valid: true}
 }
 func (l topBarWorkLease) apply(alwaysVisible bool) bool {
 	if !l.Valid || !stockShellAbsent() {

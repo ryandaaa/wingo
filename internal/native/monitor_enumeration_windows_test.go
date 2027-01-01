@@ -77,3 +77,16 @@ func TestNativeBrutalTopologyReadOnly(t *testing.T) {
 	}
 	t.Logf("Verified %d display(s), primary top-bar pixels %d (read-only)", len(plan), plan[0].TopBarPixels)
 }
+
+func TestNativeStockTrayGeometryReadOnly(t *testing.T) {
+	rects, e := verifiedStockTrayRects()
+	if e != nil {
+		t.Skipf("Stock Explorer tray geometry unavailable: %v", e)
+	}
+	for _, r := range rects {
+		if r.Right <= r.Left || r.Bottom <= r.Top {
+			t.Fatal("invalid stock tray geometry")
+		}
+	}
+	t.Logf("Read %d verified stock tray rectangle(s), no setting changes", len(rects))
+}
