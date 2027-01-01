@@ -245,7 +245,15 @@ func (h *host) systemAction(a string) bool {
 				return true
 			}
 		}
-		if a == "calc:copy" && v == "" && !h.state.CalcConverter {
+		if a == "calc:copy" && h.state.CalcProgrammer {
+			var e error
+			v, e = h.state.ProgrammerResult()
+			if e != nil {
+				h.state.Status = e.Error()
+				return true
+			}
+		}
+		if a == "calc:copy" && v == "" && !h.state.CalcConverter && !h.state.CalcProgrammer {
 			if n, err := h.state.CalcValue(); err == nil {
 				v = model.FormatCalculation(n)
 			}

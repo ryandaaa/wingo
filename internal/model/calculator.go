@@ -347,7 +347,7 @@ func (s *State) CalcValue() (float64, error) {
 	return Calculate(s.CalcInput, !s.CalcRadians)
 }
 func (s *State) CalcKey(key string) {
-	if s.CalcUnitKey(key) {
+	if s.ProgrammerKey(key) || s.CalcUnitKey(key) {
 		return
 	}
 
@@ -358,17 +358,26 @@ func (s *State) CalcKey(key string) {
 	case "mode:standard":
 		s.CalcScientific = false
 		s.CalcConverter = false
+		s.CalcProgrammer = false
 		s.SetFocus("calc")
 		return
 	case "mode:scientific":
 		s.CalcScientific = true
 		s.CalcConverter = false
+		s.CalcProgrammer = false
 		s.SetFocus("calc")
 		return
 	case "mode:converter":
+		s.CalcProgrammer = false
 		s.CalcConverter = true
 		s.EnsureCalcUnits()
 		s.SetFocus("calc-unit")
+		return
+	case "mode:programmer":
+		s.CalcConverter = false
+		s.CalcProgrammer = true
+		s.EnsureProgrammer()
+		s.SetFocus("calc-programmer")
 		return
 	case "history":
 		s.CalcHideHistory = !s.CalcHideHistory

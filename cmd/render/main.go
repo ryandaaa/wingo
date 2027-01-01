@@ -977,6 +977,17 @@ func main() {
 		} else {
 			s.Photo.Apply(model.LoadPhoto(filepath.Join("internal", "assets", "wallpaper.png")))
 		}
+	case "calc-programmer", "calc-programmer-binary":
+		s.Window = "Calc"
+		s.CalcKey("mode:programmer")
+		s.CalcProg.Base = 16
+		s.CalcProg.Bits = 64
+		s.CalcProg.Input = "FF00 | 00FF"
+		if *screen == "calc-programmer-binary" {
+			s.CalcProg.Base = 2
+			s.CalcProg.Input = "~0"
+		}
+		s.SetFocus("calc-programmer")
 	case "calc-converter", "calc-converter-menu":
 		s.Window = "Calc"
 		s.CalcKey("mode:converter")

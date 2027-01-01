@@ -19,6 +19,8 @@ func (s *State) textPtr() *string {
 		return &s.CalcInput
 	case "calc-unit":
 		return &s.CalcUnits.Input
+	case "calc-programmer":
+		return &s.CalcProg.Input
 	case "file":
 		return &s.Explorer.Tab().Query
 	case "task":

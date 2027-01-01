@@ -55,175 +55,176 @@ type DeviceState struct {
 	Available                                 bool
 }
 type State struct {
-	RenameTarget                                                                              string
-	FilesSidebarWidth                                                                         float64
-	FilesSidebarHidden                                                                        bool
-	FilesTabRailMode                                                                          string
-	FilesSidebarScroll, FilesDetailScroll                                                     int
-	FolderPins, SessionFolderPins                                                             []string
-	DesktopPositions                                                                          map[string]DesktopCell
-	DesktopFiles                                                                              []DesktopFile
-	DesktopSelected                                                                           string
-	DesktopFilesLimited                                                                       bool
-	DesktopIconsHidden                                                                        bool
-	DesktopDrag                                                                               DesktopMove
-	MediaIndicator                                                                            string
-	MediaIndicatorValue                                                                       int
-	MediaIndicatorMuted                                                                       bool
-	DesktopRecycleHover                                                                       bool
-	SwitcherWindows                                                                           []WindowRef
-	SwitcherIndex                                                                             int
-	PreviewPositions                                                                          map[string]DesktopPoint
-	Photo                                                                                     Photo
-	Capture                                                                                   Capture
-	ClipHistory                                                                               ClipHistory
-	Note                                                                                      Note
-	NoteSpace                                                                                 NoteWorkspace
-	Archive                                                                                   Archive
-	SnapTitle                                                                                 string
-	SnapUndo                                                                                  bool
-	DragSnapEnabled                                                                           bool
-	DragSnapPreview                                                                           Rect
-	DragSnapChoice                                                                            string
-	RunInput                                                                                  string
-	RunRevision                                                                               uint64
-	RunHistory                                                                                []string
-	RunCursor                                                                                 int
-	RunStatus                                                                                 string
-	ShortcutsEnabled                                                                          bool
-	ShortcutBindings                                                                          []ShortcutBinding
-	ShortcutOverrides                                                                         map[string]ShortcutChord
-	ShortcutScroll                                                                            int
-	ShortcutEdit, ShortcutMessage                                                             string
-	TilingActive                                                                              bool
-	TilingConfig                                                                              TileConfig
-	TilingWindows                                                                             []TileWindow
-	TilingStatus                                                                              string
-	TilingScroll                                                                              int
-	Workspaces                                                                                WorkspaceSnapshot
-	WorkspaceLoading, WorkspaceClosing                                                        bool
-	WorkspaceSelected, WorkspaceTarget, WorkspaceStatus                                       string
-	WorkspaceScroll                                                                           int
-	Packing                                                                                   bool
-	PreviewMax                                                                                bool
-	CalcInput, CalcResult, CalcError                                                          string
-	CalcRadians, CalcScientific, CalcConverter, CalcHideHistory, CalcHasMemory, CalcEvaluated bool
-	CalcMemory                                                                                float64
-	CalcUnits                                                                                 CalcUnitState
-	CalcHistoryScroll                                                                         int
-	CalcHistory                                                                               []Calculation
-	DockMonitor                                                                               int
-	OverlayMonitorDevice                                                                      string
-	OverlayMulti, OverlayPrimary                                                              bool
-	WindowMonitorDevice                                                                       string
-	OverlayParent                                                                             uint32
-	OverlayStarted                                                                            uint64
-	OverlayReady, OverlayStop                                                                 string
-	OverlayBrutal, BrutalActive, BrutalStartKey                                               bool
-	DesktopShown                                                                              bool
-	TopBarManuallyHidden                                                                      bool
-	OverlayArm, OverlayBeat, OverlayRunReady                                                  string
-	OverlayTopBarHidden                                                                       string
-	OverlayTouchpadReady                                                                      string
-	QuickTiles                                                                                []string
-	Places                                                                                    []Place
-	Drives                                                                                    []Drive
-	DrivesLoading                                                                             bool
-	DrivesLoaded                                                                              bool
-	DrivesError                                                                               string
-	GroupName                                                                                 string
-	GroupSelection                                                                            string
-	GroupPreview                                                                              bool
-	GroupPreviewUnavailable                                                                   map[string]bool
-	GroupPreviewFixtures                                                                      map[string]image.Image
-	JumpApp                                                                                   string
-	JumpList                                                                                  JumpSnapshot
-	JumpLoading                                                                               bool
-	JumpScroll                                                                                int
-	Emoji                                                                                     EmojiState
-	WindowGroups                                                                              map[string][]WindowRef
-	Drag                                                                                      DragIndicator
-	Surface                                                                                   Surface
-	Disk                                                                                      DiskReport
-	DiskQuery, DiskOrigin, DiskSelected                                                       string
-	DiskAllocated, DiskPathMode, DiskByName, DiskReverse                                      bool
-	DiskLoading, DiskCancelRequested                                                          bool
-	DiskScroll, StudioScroll                                                                  int
-	StudioPage, WallpaperPath, WallpaperLoadedPath, WallpaperStatus, WallpaperPendingName     string
-	WallpaperImage                                                                            image.Image
-	WallpaperLoading                                                                          bool
-	searchQueryCache                                                                          string
-	searchIndexTime                                                                           time.Time
-	searchCache                                                                               []App
-	Index                                                                                     FileIndex
-	IndexLoading                                                                              bool
-	IndexCancelRequested                                                                      bool
-	IndexRevision                                                                             uint64
-	IndexProgress                                                                             IndexProgress
-	IndexStatus                                                                               string
-	ContentStatus                                                                             ContentProgress
-	ContentStatusKey                                                                          IndexQueryKey
-	IndexGlobal, IndexRefreshing                                                              bool
-	searchRevisionCache                                                                       uint64
-	Inventory                                                                                 InventoryState
-	EventLog                                                                                  EventState
-	Registry                                                                                  RegistryState
-	Tasks                                                                                     ProcessSnapshot
-	TaskQuery, TaskSort, TaskTab, TaskMetric                                                  string
-	TaskBootView                                                                              bool
-	TaskBootSampleScroll, TaskBootImpactScroll                                                int
-	TaskBoot                                                                                  BootHistory
-	TaskHistory                                                                               []TaskSample
-	TaskProcessHistory                                                                        []TaskSample
-	TaskPaused, TaskCompare, TaskAppsCollapsed, TaskBackgroundCollapsed                       bool
-	TaskTree                                                                                  bool
-	TaskTreeCollapsed                                                                         map[string]bool
-	TaskSelected                                                                              uint32
-	TaskSelectedCreated                                                                       uint64
-	TaskScroll, TaskDetailScroll                                                              int
-	Animation                                                                                 float64
-	Motion                                                                                    MotionVisual
-	SliderPreview                                                                             SliderPreview
-	AnimAction                                                                                string
-	Foreground                                                                                string
-	PanelScroll                                                                               int
-	PanelScrollIndicator                                                                      bool
-	ToastFraction                                                                             float64
-	ToastTimed                                                                                bool
-	SearchCursor, SearchCursorQuery                                                           string
-	searchRowsQuery                                                                           string
-	searchRowsApps, searchRowsFiles                                                           []App
-	searchRowsCache                                                                           []SearchRow
-	Recent                                                                                    []string
-	RecentMeta                                                                                map[string]RecentFile
-	RecentManaged, RecentAllowed, RecentLoading                                               bool
-	NativeMode                                                                                bool
-	Menu                                                                                      ContextMenu
-	DockPinned                                                                                []string
-	DockDropTarget                                                                            string
-	DockAlwaysVisible                                                                         bool
-	DockHideProgress                                                                          float64
-	FilesDropTarget                                                                           string
-	Edit                                                                                      Edit
-	NativeIcons                                                                               map[string]image.Image
-	Running                                                                                   map[string]bool
-	Dark, ReducedMotion                                                                       bool
-	Accent, Tone                                                                              string
-	Panel, Window, Focus, Query, Status                                                       string
-	Apps                                                                                      []App
-	AppsLoading                                                                               bool
-	Pinned, DockApps                                                                          []string
-	Explorer                                                                                  Explorer
-	Hover, Selected                                                                           string
-	Devices                                                                                   DeviceState
-	Now                                                                                       time.Time
-	Month                                                                                     time.Time
-	FocusUntil                                                                                time.Time
-	Inbox                                                                                     Inbox
-	InboxCalendar                                                                             bool
-	WindowsInbox                                                                              WindowsInbox
-	FileJob                                                                                   FileJobView
-	FolderFind                                                                                FolderFindView
+	RenameTarget                                                                                              string
+	FilesSidebarWidth                                                                                         float64
+	FilesSidebarHidden                                                                                        bool
+	FilesTabRailMode                                                                                          string
+	FilesSidebarScroll, FilesDetailScroll                                                                     int
+	FolderPins, SessionFolderPins                                                                             []string
+	DesktopPositions                                                                                          map[string]DesktopCell
+	DesktopFiles                                                                                              []DesktopFile
+	DesktopSelected                                                                                           string
+	DesktopFilesLimited                                                                                       bool
+	DesktopIconsHidden                                                                                        bool
+	DesktopDrag                                                                                               DesktopMove
+	MediaIndicator                                                                                            string
+	MediaIndicatorValue                                                                                       int
+	MediaIndicatorMuted                                                                                       bool
+	DesktopRecycleHover                                                                                       bool
+	SwitcherWindows                                                                                           []WindowRef
+	SwitcherIndex                                                                                             int
+	PreviewPositions                                                                                          map[string]DesktopPoint
+	Photo                                                                                                     Photo
+	Capture                                                                                                   Capture
+	ClipHistory                                                                                               ClipHistory
+	Note                                                                                                      Note
+	NoteSpace                                                                                                 NoteWorkspace
+	Archive                                                                                                   Archive
+	SnapTitle                                                                                                 string
+	SnapUndo                                                                                                  bool
+	DragSnapEnabled                                                                                           bool
+	DragSnapPreview                                                                                           Rect
+	DragSnapChoice                                                                                            string
+	RunInput                                                                                                  string
+	RunRevision                                                                                               uint64
+	RunHistory                                                                                                []string
+	RunCursor                                                                                                 int
+	RunStatus                                                                                                 string
+	ShortcutsEnabled                                                                                          bool
+	ShortcutBindings                                                                                          []ShortcutBinding
+	ShortcutOverrides                                                                                         map[string]ShortcutChord
+	ShortcutScroll                                                                                            int
+	ShortcutEdit, ShortcutMessage                                                                             string
+	TilingActive                                                                                              bool
+	TilingConfig                                                                                              TileConfig
+	TilingWindows                                                                                             []TileWindow
+	TilingStatus                                                                                              string
+	TilingScroll                                                                                              int
+	Workspaces                                                                                                WorkspaceSnapshot
+	WorkspaceLoading, WorkspaceClosing                                                                        bool
+	WorkspaceSelected, WorkspaceTarget, WorkspaceStatus                                                       string
+	WorkspaceScroll                                                                                           int
+	Packing                                                                                                   bool
+	PreviewMax                                                                                                bool
+	CalcInput, CalcResult, CalcError                                                                          string
+	CalcRadians, CalcScientific, CalcConverter, CalcProgrammer, CalcHideHistory, CalcHasMemory, CalcEvaluated bool
+	CalcMemory                                                                                                float64
+	CalcUnits                                                                                                 CalcUnitState
+	CalcProg                                                                                                  ProgrammerState
+	CalcHistoryScroll                                                                                         int
+	CalcHistory                                                                                               []Calculation
+	DockMonitor                                                                                               int
+	OverlayMonitorDevice                                                                                      string
+	OverlayMulti, OverlayPrimary                                                                              bool
+	WindowMonitorDevice                                                                                       string
+	OverlayParent                                                                                             uint32
+	OverlayStarted                                                                                            uint64
+	OverlayReady, OverlayStop                                                                                 string
+	OverlayBrutal, BrutalActive, BrutalStartKey                                                               bool
+	DesktopShown                                                                                              bool
+	TopBarManuallyHidden                                                                                      bool
+	OverlayArm, OverlayBeat, OverlayRunReady                                                                  string
+	OverlayTopBarHidden                                                                                       string
+	OverlayTouchpadReady                                                                                      string
+	QuickTiles                                                                                                []string
+	Places                                                                                                    []Place
+	Drives                                                                                                    []Drive
+	DrivesLoading                                                                                             bool
+	DrivesLoaded                                                                                              bool
+	DrivesError                                                                                               string
+	GroupName                                                                                                 string
+	GroupSelection                                                                                            string
+	GroupPreview                                                                                              bool
+	GroupPreviewUnavailable                                                                                   map[string]bool
+	GroupPreviewFixtures                                                                                      map[string]image.Image
+	JumpApp                                                                                                   string
+	JumpList                                                                                                  JumpSnapshot
+	JumpLoading                                                                                               bool
+	JumpScroll                                                                                                int
+	Emoji                                                                                                     EmojiState
+	WindowGroups                                                                                              map[string][]WindowRef
+	Drag                                                                                                      DragIndicator
+	Surface                                                                                                   Surface
+	Disk                                                                                                      DiskReport
+	DiskQuery, DiskOrigin, DiskSelected                                                                       string
+	DiskAllocated, DiskPathMode, DiskByName, DiskReverse                                                      bool
+	DiskLoading, DiskCancelRequested                                                                          bool
+	DiskScroll, StudioScroll                                                                                  int
+	StudioPage, WallpaperPath, WallpaperLoadedPath, WallpaperStatus, WallpaperPendingName                     string
+	WallpaperImage                                                                                            image.Image
+	WallpaperLoading                                                                                          bool
+	searchQueryCache                                                                                          string
+	searchIndexTime                                                                                           time.Time
+	searchCache                                                                                               []App
+	Index                                                                                                     FileIndex
+	IndexLoading                                                                                              bool
+	IndexCancelRequested                                                                                      bool
+	IndexRevision                                                                                             uint64
+	IndexProgress                                                                                             IndexProgress
+	IndexStatus                                                                                               string
+	ContentStatus                                                                                             ContentProgress
+	ContentStatusKey                                                                                          IndexQueryKey
+	IndexGlobal, IndexRefreshing                                                                              bool
+	searchRevisionCache                                                                                       uint64
+	Inventory                                                                                                 InventoryState
+	EventLog                                                                                                  EventState
+	Registry                                                                                                  RegistryState
+	Tasks                                                                                                     ProcessSnapshot
+	TaskQuery, TaskSort, TaskTab, TaskMetric                                                                  string
+	TaskBootView                                                                                              bool
+	TaskBootSampleScroll, TaskBootImpactScroll                                                                int
+	TaskBoot                                                                                                  BootHistory
+	TaskHistory                                                                                               []TaskSample
+	TaskProcessHistory                                                                                        []TaskSample
+	TaskPaused, TaskCompare, TaskAppsCollapsed, TaskBackgroundCollapsed                                       bool
+	TaskTree                                                                                                  bool
+	TaskTreeCollapsed                                                                                         map[string]bool
+	TaskSelected                                                                                              uint32
+	TaskSelectedCreated                                                                                       uint64
+	TaskScroll, TaskDetailScroll                                                                              int
+	Animation                                                                                                 float64
+	Motion                                                                                                    MotionVisual
+	SliderPreview                                                                                             SliderPreview
+	AnimAction                                                                                                string
+	Foreground                                                                                                string
+	PanelScroll                                                                                               int
+	PanelScrollIndicator                                                                                      bool
+	ToastFraction                                                                                             float64
+	ToastTimed                                                                                                bool
+	SearchCursor, SearchCursorQuery                                                                           string
+	searchRowsQuery                                                                                           string
+	searchRowsApps, searchRowsFiles                                                                           []App
+	searchRowsCache                                                                                           []SearchRow
+	Recent                                                                                                    []string
+	RecentMeta                                                                                                map[string]RecentFile
+	RecentManaged, RecentAllowed, RecentLoading                                                               bool
+	NativeMode                                                                                                bool
+	Menu                                                                                                      ContextMenu
+	DockPinned                                                                                                []string
+	DockDropTarget                                                                                            string
+	DockAlwaysVisible                                                                                         bool
+	DockHideProgress                                                                                          float64
+	FilesDropTarget                                                                                           string
+	Edit                                                                                                      Edit
+	NativeIcons                                                                                               map[string]image.Image
+	Running                                                                                                   map[string]bool
+	Dark, ReducedMotion                                                                                       bool
+	Accent, Tone                                                                                              string
+	Panel, Window, Focus, Query, Status                                                                       string
+	Apps                                                                                                      []App
+	AppsLoading                                                                                               bool
+	Pinned, DockApps                                                                                          []string
+	Explorer                                                                                                  Explorer
+	Hover, Selected                                                                                           string
+	Devices                                                                                                   DeviceState
+	Now                                                                                                       time.Time
+	Month                                                                                                     time.Time
+	FocusUntil                                                                                                time.Time
+	Inbox                                                                                                     Inbox
+	InboxCalendar                                                                                             bool
+	WindowsInbox                                                                                              WindowsInbox
+	FileJob                                                                                                   FileJobView
+	FolderFind                                                                                                FolderFindView
 }
 
 func New(root string) *State {
@@ -641,6 +642,10 @@ func (s *State) Act(a string) {
 	}
 }
 func (s *State) Enter() {
+	if s.Focus == "calc-programmer" {
+		s.ProgrammerKey("prog:key:eq")
+		return
+	}
 	if s.Focus == "calc-unit" {
 		return
 	}

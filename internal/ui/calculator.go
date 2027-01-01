@@ -51,7 +51,7 @@ func (c *canvas) calculator() {
 		right -= 40
 	}
 	reserved := 92.
-	if c.s.CalcConverter {
+	if c.s.CalcConverter || c.s.CalcProgrammer {
 		reserved = 42
 	}
 	available := max(70., right-reserved-nx-7)
@@ -59,13 +59,15 @@ func (c *canvas) calculator() {
 		label, act string
 		active     bool
 	}{
-		{"Standard", "calc:mode:standard", !c.s.CalcScientific && !c.s.CalcConverter},
-		{"Scientific", "calc:mode:scientific", c.s.CalcScientific && !c.s.CalcConverter},
+		{"Standard", "calc:mode:standard", !c.s.CalcScientific && !c.s.CalcConverter && !c.s.CalcProgrammer},
+		{"Scientific", "calc:mode:scientific", c.s.CalcScientific && !c.s.CalcConverter && !c.s.CalcProgrammer},
 		{"Convert", "calc:mode:converter", c.s.CalcConverter},
+		{"Programmer", "calc:mode:programmer", c.s.CalcProgrammer},
 	}
-	if available < 230 {
+	if available < 310 {
 		modes[0].label = "Std"
 		modes[1].label = "Sci"
+		modes[3].label = "Prog"
 	}
 	basePad := 28.
 	if r.W <= 760 {
@@ -97,7 +99,7 @@ func (c *canvas) calculator() {
 		nx += kw + 3
 	}
 	c.button(model.Rect{X: right - 42, Y: cy - 17, W: 42, H: 34}, "calc:theme", "", map[bool]string{true: "sun", false: "moon"}[c.s.Dark], "")
-	if !c.s.CalcConverter {
+	if !c.s.CalcConverter && !c.s.CalcProgrammer {
 		histFill := ""
 		if !c.s.CalcHideHistory {
 			histFill = p.soft
@@ -111,6 +113,10 @@ func (c *canvas) calculator() {
 	main := model.Rect{X: r.X + margin, Y: r.Y + headerH, W: r.W - 2*margin, H: max(1, r.H-headerH-margin)}
 	if c.s.CalcConverter {
 		c.calcConverter(main, p)
+		return
+	}
+	if c.s.CalcProgrammer {
+		c.calcProgrammer(main, p)
 		return
 	}
 	showAside := !c.s.CalcHideHistory
