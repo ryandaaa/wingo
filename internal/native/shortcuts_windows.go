@@ -35,6 +35,7 @@ var winGoHotkeys = []hotkeyDefinition{
 	{"Emoji", "emoji", []hotkeyChoice{{"Win + .", hkWin, 0xbe}, {"Ctrl + Alt + .", hkCtrl | hkAlt, 0xbe}}},
 	{"Screen recording", "record-capture", []hotkeyChoice{{"Win + Shift + R", hkWin | hkShift, 'R'}, {"Ctrl + Alt + Shift + R", hkCtrl | hkAlt | hkShift, 'R'}}},
 	{"Show desktop", "show-desktop", []hotkeyChoice{{"Win + D", hkWin, 'D'}, {"Ctrl + Alt + D", hkCtrl | hkAlt, 'D'}}},
+	{"Close window", "close-window", []hotkeyChoice{{"Win + Q", hkWin, 'Q'}, {"Ctrl + Alt + Q", hkCtrl | hkAlt, 'Q'}}},
 }
 
 func (h *host) shortcutRows() {
@@ -68,7 +69,7 @@ func (h *host) enableShortcuts() {
 	h.shortcutRegs = map[int]hotkeyChoice{}
 	for i, v := range winGoHotkeys {
 		choices := v.choices
-		if !h.state.OverlayBrutal && v.action == "show-desktop" {
+		if !h.state.OverlayBrutal && (v.action == "show-desktop" || v.action == "close-window") {
 			choices = choices[1:]
 		}
 		if chord, ok := h.state.ShortcutOverrides[v.name]; ok {
@@ -188,6 +189,8 @@ func (h *host) onShortcut(id uintptr) {
 		}
 	case "show-desktop":
 		h.showDesktopAction()
+	case "close-window":
+		h.requestForegroundClose()
 	case "run":
 		h.runAction("run:panel")
 		pSetForeground.Call(h.hwnd)

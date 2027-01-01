@@ -106,7 +106,7 @@ func (v ShortcutChord) Label() string {
 }
 func CleanShortcutChords(in map[string]ShortcutChord) map[string]ShortcutChord {
 	out := map[string]ShortcutChord{}
-	for _, name := range []string{"Search", "Run", "Files", "Studio", "Screenshot", "Clipboard", "Task Manager", "Emoji", "Screen recording"} {
+	for _, name := range []string{"Search", "Run", "Files", "Studio", "Screenshot", "Clipboard", "Task Manager", "Emoji", "Screen recording", "Show desktop", "Close window"} {
 		if v, ok := in[name]; ok && v.Valid() {
 			out[name] = v
 		}

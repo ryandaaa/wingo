@@ -170,7 +170,7 @@ func (h *host) requestWindowChange(action, raw string) bool {
 	case "close":
 		// Only explicitly selected normal application windows; never kill
 		// a process or send a close to a system shell surface.
-		if style&0x00C00000 == 0 || strings.EqualFold(w.Identity.Class, "Shell_TrayWnd") || strings.EqualFold(w.Identity.Class, "Progman") {
+		if style&0x00C00000 == 0 || !sameCloseClass(w.Identity.Class) || !sameSession(w.Identity.PID) || !ordinaryCloseProcess(w.Identity) {
 			h.state.Status = "This window is not a normal application window"
 			return true
 		}
@@ -183,7 +183,7 @@ func (h *host) requestWindowChange(action, raw string) bool {
 			return true
 		}
 		w, ok = h.validatedWindow(raw)
-		if !ok {
+		if !ok || !sameCloseClass(w.Identity.Class) || !sameSession(w.Identity.PID) || !ordinaryCloseProcess(w.Identity) {
 			h.staleWindowStatus()
 			return true
 		}
@@ -201,4 +201,72 @@ func (h *host) requestWindowChange(action, raw string) bool {
 	// mutation of grouped window snapshots.
 	h.scheduleWindowRefresh(120)
 	return true
+}
+
+// A keyboard close is routed only to the exact foreground window known to
+// the current discovery snapshot, never to an arbitrary MRU or grouped app.
+// The existing close confirmation revalidates that identity and never kills.
+func foregroundCloseTarget(fg, own uintptr, windows []windowApp) (string, bool) {
+	if fg == 0 || fg == own {
+		return "", false
+	}
+	for _, w := range windows {
+		if w.Handle != fg || !w.Identity.Valid() || w.Title == "" || !sameCloseClass(w.Identity.Class) || w.Minimized {
+			continue
+		}
+		token := w.Identity.Token(uint64(w.Handle), w.Title)
+		if token == "" || w.Token != token {
+			return "", false
+		}
+		return model.WindowActionTarget(uint64(fg), token), true
+	}
+	return "", false
+}
+func sameCloseClass(class string) bool {
+	switch strings.ToLower(class) {
+	case "shell_traywnd", "shell_secondarytraywnd", "progman", "workerw", "#32768", "desktopwindowxamlsource":
+		return false
+	}
+	return class != ""
+}
+func (h *host) requestForegroundClose() {
+	if h.smoke != nil || !h.state.IndependentDock() {
+		return
+	}
+	fg, _, _ := pForeground.Call()
+	raw, ok := foregroundCloseTarget(fg, h.hwnd, h.windows)
+	if !ok {
+		h.state.Status = "No verified foreground application window"
+		h.refreshWindows()
+		return
+	}
+	// Require the exact live window and same ordinary user before showing
+	// the normal close confirmation. An inaccessible/elevated process is
+	// intentionally left to Windows rather than a bypass.
+	w, ok := h.validatedWindow(raw)
+	if !ok || !sameSession(w.Identity.PID) || !sameCloseClass(w.Identity.Class) || !ordinaryCloseProcess(w.Identity) {
+		h.staleWindowStatus()
+		return
+	}
+	if now, _, _ := pForeground.Call(); now != fg {
+		h.staleWindowStatus()
+		return
+	}
+	h.requestWindowChange("close", raw)
+}
+func ordinaryCloseProcess(id model.WindowIdentity) bool {
+	h, e := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, id.PID)
+	if e != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var token windows.Token
+	if windows.OpenProcessToken(h, windows.TOKEN_QUERY, &token) != nil {
+		return false
+	}
+	defer token.Close()
+	owner, e := token.GetTokenUser()
+	self, se := windows.GetCurrentProcessToken().GetTokenUser()
+	var c, x, k, u windows.Filetime
+	return e == nil && se == nil && !token.IsElevated() && windows.EqualSid(owner.User.Sid, self.User.Sid) && windows.GetProcessTimes(h, &c, &x, &k, &u) == nil && uint64(c.HighDateTime)<<32|uint64(c.LowDateTime) == id.ProcessStarted
 }

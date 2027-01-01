@@ -35,3 +35,12 @@ func TestShortcutValidationAndMerge(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestCloseWindowAndShowDesktopShortcutPreferences(t *testing.T) {
+	chord := ShortcutChord{Mods: 3, Key: 'Q'}
+	desktop := ShortcutChord{Mods: 8, Key: 'D'}
+	got := CleanShortcutChords(map[string]ShortcutChord{"Close window": chord, "Show desktop": desktop, "Unknown": chord})
+	if len(got) != 2 || got["Close window"] != chord || got["Show desktop"] != desktop {
+		t.Fatal(got)
+	}
+}
