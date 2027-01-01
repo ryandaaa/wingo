@@ -15,12 +15,20 @@ var eventCallback = syscall.NewCallback(func(hook uintptr, event uint32, hwnd ui
 		return 0
 	}
 	if event == 0x800b {
-		if !h.state.TopBarVisible() {
+		if !h.state.UsesTopBar() {
 			return 0
 		}
-		if z, _, _ := pIsZoomed.Call(hwnd); z == 0 {
-			return 0
+		fg, _, _ := pForeground.Call()
+		if hwnd != fg {
+			if !h.state.TopBarVisible() {
+				return 0
+			}
+			if z, _, _ := pIsZoomed.Call(hwnd); z == 0 {
+				return 0
+			}
 		}
+		// Foreground bounds can change on F11 without a focus event.
+		// Keep this trigger even while the automatic bar hide is active.
 	}
 	if event == 0x16 || event == 0x17 {
 		// A minimization burst needs its own bounded retry, independent

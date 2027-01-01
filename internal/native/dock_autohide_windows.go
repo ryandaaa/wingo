@@ -18,8 +18,14 @@ func (h *host) ensureDockAutoHide() {
 		h.dockHideInterval = 0
 	}
 	h.state.DockHideProgress = 0
-	if h.state.UsesTopBar() && h.syncTopBarHidden() {
-		h.redraw(h.hwnd)
+	if h.state.UsesTopBar() {
+		changed := h.syncTopBarHidden()
+		if info, err := h.dockArea(); err == nil && h.syncTopBarFullscreen(info) {
+			changed = true
+		}
+		if changed {
+			h.redraw(h.hwnd)
+		}
 	}
 }
 

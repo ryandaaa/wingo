@@ -127,7 +127,7 @@ type State struct {
 	OverlayReady, OverlayStop                                                                                 string
 	OverlayBrutal, BrutalActive, BrutalStartKey                                                               bool
 	DesktopShown                                                                                              bool
-	TopBarManuallyHidden                                                                                      bool
+	TopBarManuallyHidden, TopBarFullscreenHidden                                                              bool
 	OverlayArm, OverlayBeat, OverlayRunReady                                                                  string
 	OverlayTopBarHidden                                                                                       string
 	OverlayTouchpadReady                                                                                      string

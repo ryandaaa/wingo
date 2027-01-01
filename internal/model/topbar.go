@@ -9,7 +9,7 @@ type TopBarLayout struct {
 
 func (s *State) UsesTopBar() bool { return s.IndependentDock() && s.OverlayBrutal && s.BrutalActive }
 func (s *State) TopBarVisible() bool {
-	return s.UsesTopBar() && !s.TopBarManuallyHidden
+	return s.UsesTopBar() && !s.TopBarManuallyHidden && !s.TopBarFullscreenHidden
 }
 func TopBar(w float64) TopBarLayout {
 	h := TopBarHeight
@@ -46,4 +46,15 @@ func ReserveTopBar(monitor, work Bounds, pixels int32) Bounds {
 		return monitor
 	}
 	return work
+}
+
+// A real fullscreen window occupies the whole physical monitor. A native
+// maximized window (even a chromeless one) must not auto-hide the bar.
+// Tolerate two physical pixels for DWM frame rounding, not spanning monitors.
+func FullscreenTopBar(window, monitor Bounds, captioned, maximized bool) bool {
+	if captioned || maximized || !window.Covers(monitor, 2) {
+		return false
+	}
+	return window.Left >= monitor.Left-2 && window.Top >= monitor.Top-2 &&
+		window.Right <= monitor.Right+2 && window.Bottom <= monitor.Bottom+2
 }

@@ -150,6 +150,7 @@ func (h *host) renderDock() {
 	}
 	area := info.Work
 	h.syncTopBarHidden()
+	h.syncTopBarFullscreen(info)
 	if h.smoke == nil && (!h.state.UsesTopBar() && h.state.Panel == "" && len(h.state.Menu.Items) == 0 && h.fullscreenForeground(info)) {
 		h.closeLiveThumbs()
 		if !h.layerHidden {
