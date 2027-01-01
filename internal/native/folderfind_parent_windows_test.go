@@ -31,11 +31,28 @@ func TestFolderFindNativeOpenContainingFolder(t *testing.T) {
 		t.Fatal("could not prepare search result")
 	}
 	h := &host{state: s}
-	h.folderFindOpenParent(path + ".stale")
+	for _, action := range []string{"fileop:cut", "fileop:copy", "fileop:paste", "fileop:delete", "fileop:rename", "fileop:undo", "newfolder"} {
+		if !h.liveFileAction(action) || !s.FolderFindActive() || h.liveFileBusy {
+			t.Fatalf("recursive search mutation not blocked: %s", action)
+		}
+	}
+	for _, action := range []string{"folderfind:select:" + path, "folderfind:parent:" + path, "folderfind:close", "theme"} {
+		if h.liveFileAction(action) {
+			t.Fatalf("mutation lock swallowed non-file action: %s", action)
+		}
+	}
+	if !h.systemAction("folderfind:parent:" + path + ".stale") {
+		t.Fatal("stale reveal route not handled")
+	}
 	if !s.FolderFindActive() || s.Explorer.Tab().Current.Path != root {
 		t.Fatal("stale result opened")
 	}
-	h.folderFindOpenParent(path)
+	if !h.systemAction("folderfind:select:"+path) || s.FolderFind.Selected != path {
+		t.Fatal("native result selection was swallowed")
+	}
+	if !h.systemAction("folderfind:parent:" + path) {
+		t.Fatal("native reveal route not handled")
+	}
 	if s.FolderFind.Active || s.Explorer.FindLocked || s.Explorer.Tab().Current.Path != parent || s.Explorer.Tab().Current.Selected != path {
 		t.Fatalf("valid result not opened: status=%q active=%v locked=%v current=%q selected=%q", s.Status, s.FolderFind.Active, s.Explorer.FindLocked, s.Explorer.Tab().Current.Path, s.Explorer.Tab().Current.Selected)
 	}

@@ -101,8 +101,13 @@ func (h *host) finishLiveFile() {
 }
 func (h *host) liveFileAction(a string) bool {
 	ex := &h.state.Explorer
-	if ex.FindLocked {
-		return true
+	if ex.FindLocked && h.state.Window == "Files" {
+		// Recursive-search rows are read-only, but the lock must cover
+		// only file mutations, not unrelated system actions. Otherwise
+		// this earlier dispatcher silently consumes folderfind:parent,
+		// folderfind:select and folderfind:close before their handlers.
+		return a == "newfolder" || strings.HasPrefix(a, "fileop:") ||
+			(a == "submit" && (h.state.Focus == "folder" || h.state.Focus == "rename"))
 	}
 	if !ex.LiveEdit || h.state.Window != "Files" {
 		return false
