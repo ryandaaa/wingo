@@ -17,6 +17,8 @@ func (s *State) textPtr() *string {
 		return &s.ClipHistory.Query
 	case "calc":
 		return &s.CalcInput
+	case "calc-unit":
+		return &s.CalcUnits.Input
 	case "file":
 		return &s.Explorer.Tab().Query
 	case "task":

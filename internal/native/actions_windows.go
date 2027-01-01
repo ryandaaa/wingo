@@ -227,9 +227,25 @@ func (h *host) systemAction(a string) bool {
 		h.savePreferences("theme")
 		return true
 	}
+	if kind, ok := strings.CutPrefix(a, "calc:unit:menu:"); ok {
+		var pt point
+		if result, _, _ := pCursorPoint.Call(uintptr(unsafe.Pointer(&pt))); result != 0 && h.frame.Scale > 0 {
+			pScreenToClient.Call(h.hwnd, uintptr(unsafe.Pointer(&pt)))
+			h.state.CalcUnitMenu(kind, float64(pt.X)/h.frame.Scale, float64(pt.Y)/h.frame.Scale)
+		}
+		return true
+	}
 	if a == "search-calc:copy" || a == "calc:copy" {
 		v := h.state.CalcResult
-		if a == "calc:copy" && v == "" {
+		if a == "calc:copy" && h.state.CalcConverter {
+			var e error
+			v, e = h.state.CalcUnitResult()
+			if e != nil {
+				h.state.Status = e.Error()
+				return true
+			}
+		}
+		if a == "calc:copy" && v == "" && !h.state.CalcConverter {
 			if n, err := h.state.CalcValue(); err == nil {
 				v = model.FormatCalculation(n)
 			}

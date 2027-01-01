@@ -807,6 +807,10 @@ func (c *canvas) contextMenu() {
 		c.p = utilityPalette(taskPalette(c.s.Dark), c.s)
 	case "Photo":
 		c.p = utilityPalette(photoPalette(c.s.Dark), c.s)
+	case "Calc":
+		v := calculatorColors(c.s.Dark)
+		accent := utilityTint(v.accent, c.s.Accent)
+		c.p = Palette{Chrome: v.frame, Paper: v.paper, Ink: v.ink, Sub: v.sub, Soft: v.soft, Active: accent, Primary: accent, Pop: accent}
 	}
 	defer func() { c.p = old }()
 	m := c.s.Menu

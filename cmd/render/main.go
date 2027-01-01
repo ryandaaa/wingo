@@ -977,6 +977,17 @@ func main() {
 		} else {
 			s.Photo.Apply(model.LoadPhoto(filepath.Join("internal", "assets", "wallpaper.png")))
 		}
+	case "calc-converter", "calc-converter-menu":
+		s.Window = "Calc"
+		s.CalcKey("mode:converter")
+		s.CalcUnits.Category = 0
+		s.CalcUnits.From = 3
+		s.CalcUnits.To = 7
+		s.CalcUnits.Input = "100"
+		s.SetFocus("calc-unit")
+		if *screen == "calc-converter-menu" {
+			s.CalcUnitMenu("category", 32, 90)
+		}
 	case "calc-empty", "calc-science":
 		s.Window = "Calc"
 		if *screen == "calc-science" {

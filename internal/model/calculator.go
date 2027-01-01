@@ -347,15 +347,28 @@ func (s *State) CalcValue() (float64, error) {
 	return Calculate(s.CalcInput, !s.CalcRadians)
 }
 func (s *State) CalcKey(key string) {
+	if s.CalcUnitKey(key) {
+		return
+	}
+
 	if s.Focus != "calc" {
 		s.SetFocus("calc")
 	}
 	switch key {
 	case "mode:standard":
 		s.CalcScientific = false
+		s.CalcConverter = false
+		s.SetFocus("calc")
 		return
 	case "mode:scientific":
 		s.CalcScientific = true
+		s.CalcConverter = false
+		s.SetFocus("calc")
+		return
+	case "mode:converter":
+		s.CalcConverter = true
+		s.EnsureCalcUnits()
+		s.SetFocus("calc-unit")
 		return
 	case "history":
 		s.CalcHideHistory = !s.CalcHideHistory

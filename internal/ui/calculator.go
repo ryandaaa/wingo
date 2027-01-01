@@ -45,48 +45,74 @@ func (c *canvas) calculator() {
 		c.trackedText("Calculator", r.X+18, c.opticalBaseline(cy, 16, 620), 16, 620, -.45, p.ink)
 		nx = r.X + max(110., c.measure("Calculator", 16, 620)+32)
 	}
-	for i, k := range []struct {
+	right := r.Right() - 18
+	if !c.s.IndependentWindow() {
+		c.button(model.Rect{X: right - 34, Y: cy - 17, W: 34, H: 34}, "close", "", "x", "")
+		right -= 40
+	}
+	reserved := 92.
+	if c.s.CalcConverter {
+		reserved = 42
+	}
+	available := max(70., right-reserved-nx-7)
+	modes := []struct {
 		label, act string
 		active     bool
-	}{{"Standard", "calc:mode:standard", !c.s.CalcScientific}, {"Scientific", "calc:mode:scientific", c.s.CalcScientific}} {
-		kw := c.measure(k.label, 13, 400) + 28
-		if r.W <= 760 {
-			kw -= 8
-		}
+	}{
+		{"Standard", "calc:mode:standard", !c.s.CalcScientific && !c.s.CalcConverter},
+		{"Scientific", "calc:mode:scientific", c.s.CalcScientific && !c.s.CalcConverter},
+		{"Convert", "calc:mode:converter", c.s.CalcConverter},
+	}
+	if available < 230 {
+		modes[0].label = "Std"
+		modes[1].label = "Sci"
+	}
+	basePad := 28.
+	if r.W <= 760 {
+		basePad = 20
+	}
+	var totalWidth float64
+	for _, k := range modes {
+		totalWidth += c.measure(k.label, 13, 400) + basePad + 3
+	}
+	factor := min(1., available/totalWidth)
+	for i, k := range modes {
+		kw := (c.measure(k.label, 13, 400) + basePad) * factor
 		b := model.Rect{X: nx, Y: cy - 17, W: kw, H: 34}
 		finish := c.beginPress(b, k.act)
 		fill, ink := p.soft, p.ink
 		if k.active {
 			fill, ink = p.accent, p.on
 			c.rr(b.X, b.Y, b.W, b.H, 22, fill)
+		} else if i == 0 {
+			c.roundCorners(b, 20, 7, 7, 20, fill)
+		} else if i == len(modes)-1 {
+			c.roundCorners(b, 7, 20, 20, 7, fill)
 		} else {
-			if i == 0 {
-				c.roundCorners(b, 20, 7, 7, 20, fill)
-			} else {
-				c.roundCorners(b, 7, 20, 20, 7, fill)
-			}
+			c.rr(b.X, b.Y, b.W, b.H, 7, fill)
 		}
-		c.opticalCentered(k.label, b.X+b.W/2, cy, 13, 400, ink)
+		c.opticalCentered(c.ellipsis(k.label, max(5., b.W-6), 13, 400), b.X+b.W/2, cy, 13, 400, ink)
 		finish()
 		c.hit(b, k.act, k.label)
 		nx += kw + 3
 	}
-	right := r.Right() - 18
-	if !c.s.IndependentWindow() {
-		c.button(model.Rect{X: right - 34, Y: cy - 17, W: 34, H: 34}, "close", "", "x", "")
-		right -= 40
-	}
 	c.button(model.Rect{X: right - 42, Y: cy - 17, W: 42, H: 34}, "calc:theme", "", map[bool]string{true: "sun", false: "moon"}[c.s.Dark], "")
-	histFill := ""
-	if !c.s.CalcHideHistory {
-		histFill = p.soft
+	if !c.s.CalcConverter {
+		histFill := ""
+		if !c.s.CalcHideHistory {
+			histFill = p.soft
+		}
+		c.button(model.Rect{X: right - 92, Y: cy - 17, W: 42, H: 34}, "calc:history", "", "clock", histFill)
 	}
-	c.button(model.Rect{X: right - 92, Y: cy - 17, W: 42, H: 34}, "calc:history", "", "clock", histFill)
 	margin := 10.
 	if r.W <= 760 {
 		margin = 6
 	}
 	main := model.Rect{X: r.X + margin, Y: r.Y + headerH, W: r.W - 2*margin, H: max(1, r.H-headerH-margin)}
+	if c.s.CalcConverter {
+		c.calcConverter(main, p)
+		return
+	}
 	showAside := !c.s.CalcHideHistory
 	if showAside && r.W <= 760 {
 		c.calcHistory(main, p)
