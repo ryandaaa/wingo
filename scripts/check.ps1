@@ -14,6 +14,25 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 # Build only; a physical touchpad and an explicit human test are required.
 go build -buildvcs=false -trimpath -ldflags '-s -w' -o dist/Check-WinGo-Touchpad.exe ./cmd/check-touchpad
 if ($LASTEXITCODE -ne 0) { throw 'Touchpad diagnostic build failed' }
+# Package the exact benchmark built by this Windows CI run.
+go build -buildvcs=false -trimpath -ldflags '-s -w' -o dist/Measure-WinGo.exe ./cmd/measure-wingo
+if ($LASTEXITCODE -ne 0) { throw 'Performance diagnostic build failed' }
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    $measurementOut = Join-Path $PWD 'dist/measure-smoke'
+    New-Item -ItemType Directory -Force $measurementOut | Out-Null
+    & (Join-Path $PWD 'dist/Measure-WinGo.exe') -mode stock -warmup 0 -duration 1 -interval 1 -reps 1 -wingo (Join-Path $PWD 'dist/WinGo.exe') -out $measurementOut
+    if ($LASTEXITCODE -ne 0) { throw 'Measurement smoke failed' }
+    $measureDir = @(Get-ChildItem -Directory $measurementOut)
+    if ($measureDir.Count -ne 1) { throw 'Measurement smoke missing report directory' }
+    $rows = @(Import-Csv (Join-Path $measureDir[0].FullName 'samples.csv'))
+    if ($rows.Count -ne 8 -or !($rows[0].PSObject.Properties.Name -contains 'private_working_set_MiB') -or !(Test-Path (Join-Path $measureDir[0].FullName 'report.txt'))) {
+        throw 'Measurement smoke CSV or report invalid'
+    }
+    # Read-only storage mapping; no eject/removal test is run on CI disks.
+    go test -v ./internal/native -run '^TestReadOnlyRemovableInventoryNative$'
+    if ($LASTEXITCODE -ne 0) { throw 'Read-only storage mapping smoke failed' }
+}
+
 foreach ($backend in @('auto','gdi')) {
     $env:WINGO_SMOKE_DIR = (Join-Path $PWD "dist/smoke-$backend")
     if ($backend -eq 'gdi') { $env:WINGO_GDI = '1' } else { Remove-Item Env:WINGO_GDI -ErrorAction SilentlyContinue }
