@@ -152,10 +152,7 @@ func (c *canvas) explorer() {
 	if len(pins) > 0 && len(side) >= 3 {
 		pinned := make([]sideItem, 0, len(pins))
 		for _, p := range pins {
-			name := filepath.Base(p)
-			if name == "" || name == "." {
-				name = p
-			}
+			name := model.FolderPinLabel(p)
 			for i := 3; i < len(side); i++ {
 				if model.SameFolderPin(side[i].path, p) {
 					name = side[i].name
@@ -163,7 +160,11 @@ func (c *canvas) explorer() {
 					break
 				}
 			}
-			pinned = append(pinned, sideItem{name, "folder-open", "folderpin:open:" + p, p})
+			icon := "folder-open"
+			if _, ok := model.NetworkFolderPin(p); ok {
+				icon = "network"
+			}
+			pinned = append(pinned, sideItem{name, icon, "folderpin:open:" + p, p})
 		}
 		merged := append([]sideItem{}, side[:3]...)
 		merged = append(merged, pinned...)

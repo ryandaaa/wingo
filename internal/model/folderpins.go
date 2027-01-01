@@ -9,7 +9,38 @@ import (
 
 const MaxFolderPins = 32
 
+// Only ordinary named UNC share roots, not a server, device/mapped path,
+// administrative or hidden share, or arbitrary nested path. This validator
+// is purely lexical: listing/cleaning pins never connects to a server.
+func NetworkFolderPin(path string) (string, bool) {
+	if len(path) > 1024 || strings.IndexFunc(path, unicode.IsControl) >= 0 || strings.Contains(path, "/") {
+		return "", false
+	}
+	server, share, ok := UNCShare(path)
+	if !ok || strings.HasSuffix(share, "$") {
+		return "", false
+	}
+	return server + `\` + share, true
+}
+func FolderPinLabel(path string) string {
+	if p, ok := NetworkFolderPin(path); ok {
+		server, share, _ := UNCShare(p)
+		return share + " (" + strings.TrimPrefix(server, `\\`) + ")"
+	}
+	name := filepath.Base(path)
+	if name == "" || name == "." {
+		return path
+	}
+	return name
+}
+
 func folderPinPath(path string) (string, bool) {
+	if p, ok := NetworkFolderPin(path); ok {
+		return p, true
+	}
+	if strings.HasPrefix(path, `\\`) {
+		return "", false
+	}
 	if path == "" || len(path) > 32767 || !filepath.IsAbs(path) || strings.IndexFunc(path, unicode.IsControl) >= 0 || strings.HasPrefix(path, `\\?\`) || strings.HasPrefix(path, `\\.\`) {
 		return "", false
 	}
@@ -22,6 +53,10 @@ func folderPinPath(path string) (string, bool) {
 	return filepath.Clean(path), true
 }
 func SameFolderPin(a, b string) bool {
+	if x, ok := NetworkFolderPin(a); ok {
+		y, other := NetworkFolderPin(b)
+		return other && strings.EqualFold(x, y)
+	}
 	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
 }
 func CleanFolderPins(paths []string) []string {
@@ -91,6 +126,24 @@ func (s *State) HasFolderPin(path string) bool {
 func (s *State) CanPinFolder(path string) bool {
 	p, ok := folderPinPath(path)
 	e := &s.Explorer
+	if share, isNetwork := NetworkFolderPin(p); ok && isNetwork {
+		if !s.NativeMode || !e.ReadOnly || s.Window != "Files" || s.FolderFindActive() {
+			return false
+		}
+		key := e.NamespaceKey()
+		if server, ok := strings.CutPrefix(key, NetworkServerPrefix); ok {
+			host, _, _ := UNCShare(share)
+			listing := e.NamespaceListing()
+			if !strings.EqualFold(host, server) || !listing.Loaded || listing.Loading || listing.Error != "" {
+				return false
+			}
+			// Only the explicitly observed share row, not a synthesized path.
+			row, exists := e.NamespaceEntry(e.Tab().Current.Selected)
+			return exists && row.Dir && SameFolderPin(row.Path, share)
+		}
+		// The root of an explicitly opened read-only share can be pinned too.
+		return key == "" && e.Tab().Special == "" && SameFolderPin(e.Root, share) && SameFolderPin(e.Tab().Current.Path, share)
+	}
 	if !ok || s.Window != "Files" || !Inside(e.Root, p) || SameFolderPin(e.Root, p) || e.NamespaceKey() != "" || e.Tab().Special == "Drives" || s.FolderFindActive() {
 		return false
 	}

@@ -12,6 +12,21 @@ func (h *host) folderPinAction(action string) bool {
 		if !h.state.HasFolderPin(path) {
 			return true
 		}
+		if share, ok := model.NetworkFolderPin(path); ok {
+			if !h.state.Explorer.ReadOnly {
+				return true
+			}
+			if model.SameFolderPin(h.state.Explorer.Root, share) {
+				if h.state.Explorer.Tab().Special != "" || !model.SameFolderPin(h.state.Explorer.Tab().Current.Path, share) {
+					h.state.Explorer.Jump(share)
+				}
+				h.state.Panel = ""
+				h.state.Focus = ""
+			} else {
+				h.launchSurface("files", share)
+			}
+			return true
+		}
 		if model.Inside(h.state.Explorer.Root, path) {
 			h.state.Window = "Files"
 			h.state.Panel = ""

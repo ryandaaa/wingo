@@ -183,6 +183,11 @@ func (s *State) Context(action string, x, y float64) {
 				items = []MenuItem{{"Copy to folder…", "copy", "namespace-copy-out"}}
 			}
 		}
+		if row, ok := s.Explorer.NamespaceEntry(id); ok && strings.HasPrefix(s.Explorer.NamespaceKey(), NetworkServerPrefix) {
+			if pin, ok := s.FolderPinMenuItem(row.Path); ok {
+				items = append(items, pin)
+			}
+		}
 		items = append(items, MenuItem{"Details", "panel-right", "detail"})
 	case strings.HasPrefix(action, "select:") || strings.HasPrefix(action, "go:"):
 		_, p, _ := strings.Cut(action, ":")
