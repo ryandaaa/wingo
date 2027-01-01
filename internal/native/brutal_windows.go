@@ -32,6 +32,8 @@ const brutalVolumeUpID = 1413
 const brutalSwitchCancelID = 1414
 const brutalTopBarID = 1415
 const brutalWorkspacesID = 1416
+const brutalSearchID = 1417
+const brutalCloseID = 1418
 
 var brutalMessageBox = user32.NewProc("MessageBoxW")
 
@@ -598,6 +600,12 @@ func (h *host) brutalShortcutMask() model.ShellChordAction {
 		case "show-desktop":
 			bit = model.ShellChordDesktop
 			key = 'D'
+		case "search":
+			bit = model.ShellChordSearch
+			key = 'S'
+		case "close-window":
+			bit = model.ShellChordClose
+			key = 'Q'
 		}
 		if bit == 0 {
 			continue
@@ -641,10 +649,39 @@ func (h *host) refreshBrutalShortcutMask() {
 		case "show-desktop":
 			bit = model.ShellChordDesktop
 			label = "Win + D"
+		case "search":
+			bit = model.ShellChordSearch
+			label = "Win + S"
+		case "close-window":
+			bit = model.ShellChordClose
+			label = "Win + Q"
 		}
-		if bit != 0 && mask&bit != 0 {
-			h.state.ShortcutBindings[i].Actual = label
-			h.state.ShortcutBindings[i].Registered = true
+		if bit == 0 {
+			continue
+		}
+		row := &h.state.ShortcutBindings[i]
+		if native, ok := h.shortcutRegs[i]; ok {
+			row.Actual = native.label
+			row.Registered = true
+		} else {
+			row.Actual = ""
+			row.Registered = false
+		}
+		if v.action == "search" {
+			if _, custom := h.state.ShortcutOverrides[v.name]; !custom {
+				row.Requested = v.choices[0].label
+				if mask&bit != 0 {
+					row.Requested += " / " + label
+				}
+			}
+		}
+		if mask&bit != 0 {
+			if v.action == "search" && row.Registered {
+				row.Actual += " / " + label
+			} else {
+				row.Actual = label
+			}
+			row.Registered = true
 		}
 	}
 }
@@ -722,6 +759,29 @@ func (h *host) brutalShortcut(id uintptr) bool {
 	case brutalStudioID:
 		h.launchSurface("studio", "")
 		h.redraw(h.hwnd)
+		return true
+	case brutalSearchID:
+		if h.state.ShortcutEdit != "" {
+			h.state.ShortcutMessage = "Choose a different unreserved combination"
+			h.redraw(h.hwnd)
+			return true
+		}
+		if h.state.BrutalActive && h.state.ShortcutsEnabled && model.ShellChordAction(brutalHookMask.Load())&model.ShellChordSearch != 0 {
+			h.openShortcutSearch()
+			h.redraw(h.hwnd)
+			h.focusStartPopup()
+		}
+		return true
+	case brutalCloseID:
+		if h.state.ShortcutEdit != "" {
+			h.state.ShortcutMessage = "Choose a different unreserved combination"
+			h.redraw(h.hwnd)
+			return true
+		}
+		if h.state.BrutalActive && h.state.ShortcutsEnabled && model.ShellChordAction(brutalHookMask.Load())&model.ShellChordClose != 0 {
+			h.requestForegroundClose()
+			h.redraw(h.hwnd)
+		}
 		return true
 	case brutalDesktopID:
 		h.showDesktopAction()

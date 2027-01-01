@@ -20,10 +20,12 @@ const (
 	ShellChordSwitchCancel
 	ShellChordTopBar
 	ShellChordWorkspaces
+	ShellChordSearch
+	ShellChordClose
 )
 
 // TemporaryShellChord retains only modifier bits, whether a Windows-key
-// gesture was used, and held states of the four explicit shell commands.
+// gesture was used, and held states of explicit shell commands.
 // No typed content, titles, timestamps, arbitrary-key history, or recordings.
 type TemporaryShellChord struct {
 	win, ctrl, alt, shift uint8
@@ -156,6 +158,10 @@ func (c *TemporaryShellChord) ObserveActions(vk uint32, down, injected bool, ena
 		key = ShellChordStudio
 	case 'D':
 		key = ShellChordDesktop
+	case 'S':
+		key = ShellChordSearch
+	case 'Q':
+		key = ShellChordClose
 	case 0x7a:
 		key = ShellChordTopBar
 	}

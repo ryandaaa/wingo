@@ -107,3 +107,39 @@ func TestTemporaryWorkspaceChordSeparateFromAltTab(t *testing.T) {
 	check(0xa2, false, false, false, ShellChordNone)
 	check(0x5b, false, false, false, ShellChordNone)
 }
+
+func TestTemporarySearchAndCloseOnlyExactEnabledChords(t *testing.T) {
+	var c TemporaryShellChord
+	mask := ShellChordStart | ShellChordSearch | ShellChordClose
+	check := func(key uint32, down, inject, eat bool, action ShellChordAction) {
+		t.Helper()
+		got, a := c.ObserveActions(key, down, inject, mask)
+		if got != eat || a != action {
+			t.Fatalf("%d down=%v injected=%v: %v %v", key, down, inject, got, a)
+		}
+	}
+	for _, v := range []struct {
+		key    uint32
+		action ShellChordAction
+	}{{'S', ShellChordSearch}, {'Q', ShellChordClose}} {
+		check(v.key, true, false, false, ShellChordNone)
+		check(v.key, false, false, false, ShellChordNone)
+		check(0x5b, true, false, false, ShellChordNone)
+		check(v.key, true, true, false, ShellChordNone)
+		check(v.key, true, false, true, v.action)
+		check(v.key, true, false, true, ShellChordNone)
+		check(0x5b, false, false, false, ShellChordNone)
+		check(v.key, false, false, true, ShellChordNone)
+	}
+	check(0x5b, true, false, false, ShellChordNone)
+	check(0xa2, true, false, false, ShellChordNone)
+	check('Q', true, false, false, ShellChordNone)
+	check('Q', false, false, false, ShellChordNone)
+	check(0xa2, false, false, false, ShellChordNone)
+	check(0x5b, false, false, false, ShellChordNone)
+	mask = ShellChordStart
+	check(0x5b, true, false, false, ShellChordNone)
+	check('S', true, false, false, ShellChordNone)
+	check('S', false, false, false, ShellChordNone)
+	check(0x5b, false, false, false, ShellChordNone)
+}

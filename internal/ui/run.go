@@ -108,7 +108,7 @@ func (c *canvas) shortcutsPanel() {
 	y += 31
 	rows := s.ShortcutBindings
 	if len(rows) == 0 {
-		rows = []model.ShortcutBinding{{Name: "Search", Requested: "Alt + Space"}, {Name: "Run", Requested: "Win + R"}, {Name: "Files", Requested: "Win + E"}, {Name: "Studio", Requested: "Win + I"}, {Name: "Screenshot", Requested: "Win + Shift + S"}, {Name: "Clipboard", Requested: "Win + V"}, {Name: "Task Manager", Requested: "Ctrl + Shift + Esc"}, {Name: "Emoji", Requested: "Win + ."}, {Name: "Screen recording", Requested: "Win + Shift + R"}, {Name: "Show desktop", Requested: "Win + D"}}
+		rows = []model.ShortcutBinding{{Name: "Search", Requested: "Alt + Space"}, {Name: "Run", Requested: "Win + R"}, {Name: "Files", Requested: "Win + E"}, {Name: "Studio", Requested: "Win + I"}, {Name: "Screenshot", Requested: "Win + Shift + S"}, {Name: "Clipboard", Requested: "Win + V"}, {Name: "Task Manager", Requested: "Ctrl + Shift + Esc"}, {Name: "Emoji", Requested: "Win + ."}, {Name: "Screen recording", Requested: "Win + Shift + R"}, {Name: "Show desktop", Requested: "Win + D"}, {Name: "Close window", Requested: "Win + Q"}}
 	}
 	visible := max(1, int((r.Bottom()-33-y)/45))
 	limit := max(0, len(rows)-visible)

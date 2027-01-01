@@ -62,3 +62,15 @@ func TestPlayerLayoutControlsAndNativeSurface(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayerEmptyGroupUsesVisibleWidth(t *testing.T) {
+	for _, w := range []float64{460, 940, 1140} {
+		video := model.Rect{X: 10, Y: 61, W: w, H: 320}
+		title := 146.
+		size, width, x := playerEmptyGroup(video, title)
+		visible := size + 18 + title
+		if width != visible || x+visible/2 != video.X+video.W/2 {
+			t.Fatalf("empty state not optically centered: %f %f %f", w, width, x)
+		}
+	}
+}

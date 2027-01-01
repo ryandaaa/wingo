@@ -36,3 +36,35 @@ func TestForegroundCloseExactWindowOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestBrutalSearchAndCloseMaskHonorsRegistrationsAndOverrides(t *testing.T) {
+	s := model.New(t.TempDir())
+	h := &host{state: s, shortcutRegs: map[int]hotkeyChoice{}}
+	if got := h.brutalShortcutMask(); got&(model.ShellChordSearch|model.ShellChordClose) != 0 {
+		t.Fatal("disabled shortcut mask includes search or close")
+	}
+	s.ShortcutsEnabled = true
+	mask := h.brutalShortcutMask()
+	if mask&model.ShellChordSearch == 0 || mask&model.ShellChordClose == 0 {
+		t.Fatal("default aliases missing")
+	}
+	var closeIndex, filesIndex int
+	for i, v := range winGoHotkeys {
+		if v.action == "close-window" {
+			closeIndex = i
+		}
+		if v.action == "files" {
+			filesIndex = i
+		}
+	}
+	h.shortcutRegs[closeIndex] = hotkeyChoice{"Win + Q", hkWin, 'Q'}
+	h.shortcutRegs[filesIndex] = hotkeyChoice{"Win + S", hkWin, 'S'}
+	if got := h.brutalShortcutMask(); got&(model.ShellChordSearch|model.ShellChordClose) != 0 {
+		t.Fatal("native chord intercepted")
+	}
+	h.shortcutRegs = map[int]hotkeyChoice{}
+	s.ShortcutOverrides = map[string]model.ShortcutChord{"Search": {Mods: 3, Key: 'J'}, "Close window": {Mods: 3, Key: 'K'}}
+	if got := h.brutalShortcutMask(); got&(model.ShellChordSearch|model.ShellChordClose) != 0 {
+		t.Fatal("custom shortcut overwritten")
+	}
+}

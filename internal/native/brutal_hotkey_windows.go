@@ -69,6 +69,10 @@ var brutalRunCallback = syscall.NewCallback(func(code, wParam, lParam uintptr) u
 					id = brutalStudioID
 				case model.ShellChordDesktop:
 					id = brutalDesktopID
+				case model.ShellChordSearch:
+					id = brutalSearchID
+				case model.ShellChordClose:
+					id = brutalCloseID
 				}
 				if id != 0 {
 					if target := brutalHookTarget.Load(); target != 0 {

@@ -158,6 +158,19 @@ func (h *host) shortcutAction(a string) bool {
 	}
 	return true
 }
+func (h *host) openShortcutSearch() {
+	h.stopSwitchFocus()
+	h.closeWindowSwitcher()
+	h.state.Menu = model.ContextMenu{}
+	h.state.Panel = "Search"
+	h.state.Query = ""
+	h.state.SetFocus("search")
+	h.state.PanelScroll = 0
+	h.state.ResetSearchCursor()
+	if !h.layerHidden {
+		h.focusStartPopup()
+	}
+}
 func (h *host) onShortcut(id uintptr) {
 	if h.brutalShortcut(id) {
 		return
@@ -174,12 +187,7 @@ func (h *host) onShortcut(id uintptr) {
 	a := winGoHotkeys[i].action
 	switch a {
 	case "search":
-		h.state.Panel = "Search"
-		h.state.Query = ""
-		h.state.SetFocus("search")
-		h.state.PanelScroll = 0
-		h.state.ResetSearchCursor()
-		pSetForeground.Call(h.hwnd)
+		h.openShortcutSearch()
 	case "emoji":
 		h.openEmoji()
 		pSetForeground.Call(h.hwnd)
@@ -198,13 +206,14 @@ func (h *host) onShortcut(id uintptr) {
 		h.launchSurface(a, "")
 	}
 	h.redraw(h.hwnd)
+	if a == "search" {
+		h.focusStartPopup()
+	}
 	// A normal Overlay may have hidden its transparent host while another
 	// window was fullscreen. Activate the explicitly requested panel after
 	// the first paint, not before that host becomes visible again.
 	if !h.state.OverlayBrutal {
 		switch a {
-		case "search":
-			h.focusStartPopup()
 		case "emoji", "run":
 			if h.state.Panel != "" {
 				pSetForeground.Call(h.hwnd)

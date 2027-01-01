@@ -36,6 +36,14 @@ func PlayerLayout(w, h float64, queueOpen bool, notice ...bool) PlayerRects {
 	return r
 }
 func playerPalette(dark bool) Palette { return photoPalette(dark) }
+
+// Reserve only the width occupied by the illustration, real title and CTA.
+func playerEmptyGroup(video model.Rect, titleWidth float64) (size, groupWidth, x float64) {
+	size = min(100., max(42., video.W*.19))
+	groupWidth = min(video.W-32, size+18+max(128., titleWidth))
+	x = video.X + (video.W-groupWidth)/2
+	return
+}
 func playerClock(ticks int64) string {
 	if ticks < 0 {
 		return "—"
@@ -85,9 +93,7 @@ func (c *canvas) player() {
 			c.opticalCentered(c.ellipsis(p.Error, video.W-34, 14, 500), video.X+video.W/2, video.Y+video.H/2+18, 14, 500, c.p.Ink)
 			c.bloomAction(model.Rect{X: video.X + video.W/2 - 58, Y: video.Y + video.H/2 + 44, W: 116, H: 37}, "player:open", "Open files", "folder-open", c.p.Active, utilityOn(c.p.Paper, c.s, c.p.Active))
 		} else if p.Current() == "" {
-			size := min(100., max(42., video.W*.19))
-			groupW := min(video.W-32, size+230)
-			xx := video.X + (video.W-groupW)/2
+			size, groupW, xx := playerEmptyGroup(video, c.measure("Play local media", 19, 630))
 			cy := video.Y + video.H/2
 			c.rr(xx, cy-size/2, size, size, size*.32, c.p.Soft)
 			c.icon("play", xx+size*.32, cy-size*.18, size*.36, c.p.Primary)
@@ -138,8 +144,6 @@ func (c *canvas) playerControls(r model.Rect) {
 	p := &c.s.Player
 	c.rr(r.X, r.Y, r.W, r.H, 20, c.p.Paper)
 	enabled := p.Current() != "" && !p.Loading && p.Error == ""
-	timeW := 42.
-	seek := model.Rect{X: r.X + 14 + timeW, Y: r.Y + 13, W: max(20, r.W-28-2*timeW), H: 10}
 	value := 0
 	seekOK := enabled && p.Snapshot.DurationKnown && p.Snapshot.PositionKnown && p.Snapshot.Duration > 0
 	if seekOK {
@@ -158,6 +162,11 @@ func (c *canvas) playerControls(r model.Rect) {
 	if seekOK && c.s.SliderPreview.Active && c.s.SliderPreview.Prefix == "player:seek:" {
 		position = playerClock(int64(float64(p.Snapshot.Duration) * c.s.SliderPreview.Fraction))
 	}
+	timeW := max(42., c.measure(duration, 12, 400)+8)
+	if !p.Snapshot.DurationKnown {
+		timeW = max(timeW, c.measure(position, 12, 400)+8)
+	}
+	seek := model.Rect{X: r.X + 14 + timeW, Y: r.Y + 13, W: max(20, r.W-28-2*timeW), H: 10}
 	c.opticalText(position, r.X+11, r.Y+18, 12, 400, c.p.Sub)
 	c.rightText(duration, r.Right()-11, c.opticalBaseline(r.Y+18, 12, 400), 12, 400, c.p.Sub)
 	c.playerSlider(seek, "player:seek:", value, seekOK)
