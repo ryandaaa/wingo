@@ -48,7 +48,7 @@ Vertical tabs can collapse into numbered slots. A separate navigation sidebar ca
 
 Real folders open read-only by default. A disposable sandbox gives you a place to test the editor, copy/move operations, inline rename and keyboard navigation before enabling scoped changes to real data.
 
-Scoped native editing adds a numbered batch-rename preview with non-replacing file-handle operations and copy/move selection on an internal right-button drag. Streaming SHA-256 copy is also available for ordinary local files in read-only browsing. Configured OneDrive and WSL locations appear only when Windows reports their registration; they are opened on request, without a startup scan. Portable-device browsing uses the Windows WPD API for explicit storage metadata navigation. Physical devices are still unverified; file transfer is not implemented in this checkpoint.
+Scoped native editing adds a numbered batch-rename preview with non-replacing file-handle operations and copy/move selection on an internal right-button drag. Streaming SHA-256 copy is also available for ordinary local files in read-only browsing. Configured OneDrive and WSL locations appear only when Windows reports their registration; they are opened on request, without a startup scan. Portable-device browsing uses the Windows WPD API for explicit storage metadata navigation. Supported files with a known identity, valid original name and size can be explicitly copied out to a selected local folder without overwriting existing files. Physical MTP devices are still unverified; device writes and recursive transfers are not supported.
 
 ![Files batch rename preview with four selected sample photos](docs/showcase/batch-rename.png)
 

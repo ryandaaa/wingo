@@ -44,7 +44,7 @@ func (h *host) requestNamespace(key string, force bool) {
 	}
 	recycle := key == model.RecycleNamespace
 	portable := model.PortableNamespaceKey(key)
-	if recycle && (h.recycleScanBusy || h.recycleRestoreBusy) || portable && h.portableScanBusy || !recycle && !portable && h.networkScanBusy {
+	if recycle && (h.recycleScanBusy || h.recycleRestoreBusy) || portable && (h.portableScanBusy || h.portableCopyBusy) || !recycle && !portable && h.networkScanBusy {
 		if force {
 			h.state.Status = "Windows is still reading or restoring this location"
 		}
@@ -89,7 +89,28 @@ func (h *host) finishNamespace() {
 			if h.portableRoutes == nil {
 				h.portableRoutes = map[string]portableRoute{}
 			}
+			if h.portableFileRoutes == nil {
+				h.portableFileRoutes = map[string]portableRoute{}
+			}
+			// Refresh invalidates old leaf routes for this parent. File metadata cannot
+			// consume the independent folder navigation budget.
+			for k, v := range h.portableFileRoutes {
+				if v.ParentKey == r.Key {
+					delete(h.portableFileRoutes, k)
+				}
+			}
 			for i, row := range r.Listing.Rows {
+				if row.PortableCopyable {
+					key := model.PortableFilePrefix + row.ID
+					route, ok := r.Portable[key]
+					if !ok || len(h.portableFileRoutes) >= 4096 {
+						r.Listing.Rows[i].PortableCopyable = false
+						r.Listing.Partial = true
+					} else {
+						h.portableFileRoutes[key] = route
+					}
+					continue
+				}
 				key := model.PortableFolderPrefix + row.ID
 				route, ok := r.Portable[key]
 				if !ok {
@@ -132,6 +153,11 @@ func (h *host) namespaceAction(a string) bool {
 			h.requestNamespace(key, true)
 			return true
 		}
+	case "namespace-copy-out":
+		if model.PortableNamespaceKey(key) {
+			h.beginPortableCopy()
+		}
+		return true
 	case "namespace-open":
 		if key == "" {
 			return true
@@ -164,7 +190,7 @@ func (h *host) openNamespaceSelected() {
 	}
 	if model.PortableNamespaceKey(key) {
 		if !row.Dir {
-			h.state.Status = "Portable file metadata only; content transfer is not implemented"
+			h.state.Status = "Use Copy to folder for supported portable files"
 			return
 		}
 		child := model.PortableFolderPrefix + row.ID

@@ -10,12 +10,14 @@ import (
 )
 
 const (
-	RecycleNamespace     = "RecycleBin"
-	NetworkNamespace     = "Network"
-	NetworkServerPrefix  = "NetworkServer:"
-	PortableNamespace    = "PortableDevices"
-	PortableFolderPrefix = "PortableFolder:"
-	NamespaceRowLimit    = 4096
+	RecycleNamespace            = "RecycleBin"
+	NetworkNamespace            = "Network"
+	NetworkServerPrefix         = "NetworkServer:"
+	PortableNamespace           = "PortableDevices"
+	PortableFolderPrefix        = "PortableFolder:"
+	PortableFilePrefix          = "PortableFile:"
+	PortableCopyLimit    uint64 = 8 << 30
+	NamespaceRowLimit           = 4096
 )
 
 // NamespaceItem identifies shell objects independently of ordinary filesystem
@@ -26,6 +28,7 @@ type NamespaceItem struct {
 	Dir                  bool
 	Size                 uint64
 	SizeKnown            bool
+	PortableCopyable     bool
 	Deleted              time.Time
 }
 type NamespaceListing struct {

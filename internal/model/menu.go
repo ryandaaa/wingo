@@ -155,6 +155,8 @@ func (s *State) Context(action string, x, y float64) {
 		} else {
 			if v, ok := s.Explorer.NamespaceEntry(id); ok && (!PortableNamespaceKey(s.Explorer.NamespaceKey()) || v.Dir) {
 				items = []MenuItem{{"Open", "folder-open", "namespace-open"}}
+			} else if ok && v.PortableCopyable && PortableNamespaceKey(s.Explorer.NamespaceKey()) {
+				items = []MenuItem{{"Copy to folder…", "copy", "namespace-copy-out"}}
 			}
 		}
 		items = append(items, MenuItem{"Details", "panel-right", "detail"})

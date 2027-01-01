@@ -223,6 +223,8 @@ type host struct {
 	notices                                              notificationHost
 	namespaceResults                                     chan namespaceResult
 	portableScanBusy                                     bool
+	portableFileRoutes                                   map[string]portableRoute
+	portableCopyBusy                                     bool
 	portableRoutes                                       map[string]portableRoute
 	restoreResults                                       chan restoreResult
 	recycleEntries                                       map[string]recycleNativeItem

@@ -15,7 +15,7 @@ import (
 )
 
 // Public Windows SDK PortableDeviceApi/PortableDeviceTypes COM interfaces.
-// Only the documented read side is used; no device transfer or mutation.
+// Only the documented read side is used; no device writes or mutation.
 // Every request runs on a fresh worker apartment.
 func wpdGUID(s string) windows.GUID {
 	g, e := windows.GUIDFromString("{" + s + "}")
@@ -320,7 +320,8 @@ func enumeratePortableNamespace(key string, route portableRoute) (model.Namespac
 		}
 		kind, ok := portableGetGUID(val, wpdObjectType)
 		name := portableGetString(val, wpdObjectName)
-		fileName := portableGetString(val, wpdObjectFileName)
+		rawFileName := portableGetRawString(val, wpdObjectFileName)
+		fileName := portableLabel(rawFileName)
 		cat, catOK := portableGetGUID(val, wpdFunctionalCategory)
 		actualParent := portableGetRawString(val, wpdObjectParent)
 		unique := portableGetRawString(val, wpdObjectUnique)
@@ -353,7 +354,11 @@ func enumeratePortableNamespace(key string, route portableRoute) (model.Namespac
 		if storage {
 			label = "Storage"
 		}
-		list.Rows = append(list.Rows, model.NamespaceItem{ID: rowID, Name: name, Kind: label, Dir: dir, Size: size, SizeKnown: !dir && sizeKnown})
+		copyable := !dir && unique != "" && rawFileName == fileName && fileName != "" && sizeKnown && size <= model.PortableCopyLimit && portableSafeName(fileName)
+		list.Rows = append(list.Rows, model.NamespaceItem{ID: rowID, Name: name, Kind: label, Dir: dir, Size: size, SizeKnown: !dir && sizeKnown, PortableCopyable: copyable})
+		if copyable {
+			children[model.PortableFilePrefix+rowID] = portableRoute{Device: route.Device, Object: obj, Name: fileName, Parent: actualParent, Unique: unique, ParentKey: key, Size: size, Copyable: true}
+		}
 		if dir {
 			children[model.PortableFolderPrefix+rowID] = portableRoute{Device: route.Device, Object: obj, Name: name, Parent: actualParent, Unique: unique, ParentKey: key}
 		}

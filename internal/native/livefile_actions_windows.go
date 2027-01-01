@@ -58,6 +58,9 @@ func (h *host) finishLiveFile() {
 	select {
 	case result := <-h.liveFileResult:
 		h.liveFileBusy = false
+		if result.plan.Op == "portable-copy" {
+			h.portableCopyBusy = false
+		}
 		if result.plan.Op == "undo" {
 			if result.err != nil {
 				h.state.Status = result.err.Error()

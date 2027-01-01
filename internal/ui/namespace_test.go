@@ -72,12 +72,52 @@ func TestPortableNamespaceLeafDoesNotAdvertiseOpen(t *testing.T) {
 	}
 	row := model.NamespaceItem{ID: model.NamespaceID(key, "object"), Name: "Photo.jpg", Kind: "File metadata", SizeKnown: true, Size: 32}
 	s.Explorer.FinishNamespace(key, model.NamespaceListing{Title: "Camera storage", Rows: []model.NamespaceItem{row}})
+	s.Explorer.Select(row.ID)
 	f := e.Render(s, 1100, 700, 1)
+	for _, hit := range f.Hits {
+		if hit.Action == "namespace-open" || hit.Action == "system:network" || hit.Action == "namespace-copy-out" {
+			t.Fatalf("unsupported action %s", hit.Action)
+		}
+	}
 	hitRect(t, f, "namespace-select:"+row.ID)
 	s.Context("namespace-select:"+row.ID, 200, 200)
 	for _, item := range s.Menu.Items {
 		if item.Action == "namespace-open" {
 			t.Fatal("unimplemented transfer advertised")
 		}
+	}
+}
+
+func TestPortableCopyActionsOnlyForVerifiedLeaf(t *testing.T) {
+	e, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	s := model.New(t.TempDir())
+	s.Window = "Files"
+	s.Surface = model.SurfaceWindow
+	s.NativeMode = true
+	s.Explorer.ReadOnly = true
+	key := model.PortableFolderPrefix + model.NamespaceID(model.PortableNamespace, "device")
+	s.Explorer.ShowNamespace(key)
+	s.Explorer.BeginNamespace(key, false)
+	row := model.NamespaceItem{ID: model.NamespaceID(key, "file"), Name: "test.txt", SizeKnown: true, Size: 10, PortableCopyable: true}
+	s.Explorer.FinishNamespace(key, model.NamespaceListing{Rows: []model.NamespaceItem{row}})
+	s.Explorer.Select(row.ID)
+	f := e.Render(s, 1100, 700, 1)
+	hitRect(t, f, "namespace-copy-out")
+	s.Context("namespace-select:"+row.ID, 200, 200)
+	found := false
+	for _, item := range s.Menu.Items {
+		if item.Action == "namespace-copy-out" {
+			found = true
+		}
+		if item.Action == "namespace-open" || item.Action == "fileop:delete" {
+			t.Fatal("unexpected mutation/open")
+		}
+	}
+	if !found {
+		t.Fatal("copy action missing")
 	}
 }

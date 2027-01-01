@@ -274,14 +274,22 @@ func (c *canvas) explorer() {
 			width = 40
 			title = ""
 		}
-		c.button(model.Rect{X: work.Right() - 45 - width, Y: wy, W: width, H: 40}, fallback, c.ellipsis(title, width-45, 13, 400), "external-link", "")
+		if !model.PortableNamespaceKey(ex.NamespaceKey()) {
+			c.button(model.Rect{X: work.Right() - 45 - width, Y: wy, W: width, H: 40}, fallback, c.ellipsis(title, width-45, 13, 400), "external-link", "")
+		}
 		if work.W >= 210 {
-			if _, ok := ex.NamespaceEntry(t.Current.Selected); ok {
+			if row, ok := ex.NamespaceEntry(t.Current.Selected); ok {
 				action, label, icon := "namespace-open", "Open", "folder-open"
 				if ex.NamespaceKey() == model.RecycleNamespace {
 					action, label, icon = "namespace-restore", "Restore", "arrow-up"
 				}
-				c.button(model.Rect{X: wx, Y: wy, W: 102, H: 40}, action, label, icon, c.p.Active)
+				if model.PortableNamespaceKey(ex.NamespaceKey()) && !row.Dir {
+					if row.PortableCopyable {
+						c.button(model.Rect{X: wx, Y: wy, W: 150, H: 40}, "namespace-copy-out", "Copy to folder", "copy", c.p.Active)
+					}
+				} else {
+					c.button(model.Rect{X: wx, Y: wy, W: 102, H: 40}, action, label, icon, c.p.Active)
+				}
 			}
 		}
 	} else if !c.s.FolderFindActive() && !compactHome {
