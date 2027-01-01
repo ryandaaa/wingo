@@ -15,7 +15,7 @@ import (
 // A wallpaper is a single explicitly selected local image. No directory scans,
 // network requests, stock Windows wallpaper changes, or background indexing.
 func CleanWallpaperPath(path string) string {
-	if len(path) > 2048 || strings.ContainsRune(path, 0) || !filepath.IsAbs(path) || !IsPhoto(path) {
+	if len(path) > 2048 || strings.ContainsRune(path, 0) || !filepath.IsAbs(path) || !IsPhoto(path) || IsWindowsCodecPhoto(path) {
 		return ""
 	}
 	return filepath.Clean(path)

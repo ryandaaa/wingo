@@ -68,7 +68,17 @@ type PhotoResult struct {
 
 func IsPhoto(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp":
+	case ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".ico", ".heic", ".heif", ".avif":
+		return true
+	}
+	return false
+}
+
+// These formats use the Windows imaging component when available; no
+// optional codec is installed or claimed to work before successful decode.
+func IsWindowsCodecPhoto(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".tif", ".tiff", ".ico", ".heic", ".heif", ".avif":
 		return true
 	}
 	return false
@@ -83,7 +93,11 @@ func LoadPhotoObserved(path string, emit func(PhotoProgress)) PhotoResult {
 	report(PhotoProgress{Stage: "Reading image header"})
 	r := PhotoResult{Path: path}
 	if !IsPhoto(path) {
-		r.Err = errors.New("unsupported image type; choose PNG, JPEG, GIF, BMP or WebP")
+		r.Err = errors.New("unsupported image type")
+		return r
+	}
+	if IsWindowsCodecPhoto(path) {
+		r.Err = errors.New("This image needs a Windows imaging codec")
 		return r
 	}
 	f, e := os.Open(path)
@@ -166,8 +180,27 @@ func LoadPhotoObserved(path string, emit func(PhotoProgress)) PhotoResult {
 	r.Image, r.Format = decoded, format
 	r.Bytes = st.Size()
 	r.Modified = st.ModTime()
-	r.Colors = PhotoColors(decoded)
-	report(PhotoProgress{Stage: "Finding nearby images", Width: conf.Width, Height: conf.Height, Bytes: st.Size()})
+	return CompletePhotoResult(r, emit)
+}
+
+// CompletePhotoResult shares the bounded album and color metadata path
+// between the portable decoder and native Windows codecs.
+func PhotoResultMetadata(r PhotoResult, emit func(PhotoProgress)) PhotoResult {
+	if r.Image == nil || r.Err != nil {
+		return r
+	}
+	r.Colors = PhotoColors(r.Image)
+	if emit != nil {
+		emit(PhotoProgress{Stage: "Finding nearby images", Width: r.Image.Bounds().Dx(), Height: r.Image.Bounds().Dy(), Bytes: r.Bytes})
+	}
+	return r
+}
+func CompletePhotoResult(r PhotoResult, emit func(PhotoProgress)) PhotoResult {
+	if r.Image == nil || r.Err != nil {
+		return r
+	}
+	r = PhotoResultMetadata(r, emit)
+	path := r.Path
 	dir, e := os.Open(filepath.Dir(path))
 	if e == nil {
 		defer dir.Close()
@@ -180,8 +213,12 @@ func LoadPhotoObserved(path string, emit func(PhotoProgress)) PhotoResult {
 				r.Album = append(r.Album, filepath.Join(filepath.Dir(path), v.Name()))
 			}
 		}
-		sort.Slice(r.Album, func(i, j int) bool { return strings.ToLower(r.Album[i]) < strings.ToLower(r.Album[j]) })
 	}
+	return FinalizePhotoAlbum(r)
+}
+func FinalizePhotoAlbum(r PhotoResult) PhotoResult {
+	path := r.Path
+	sort.Slice(r.Album, func(i, j int) bool { return strings.ToLower(r.Album[i]) < strings.ToLower(r.Album[j]) })
 	found := false
 	for i, p := range r.Album {
 		if strings.EqualFold(p, path) {

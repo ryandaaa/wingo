@@ -154,7 +154,7 @@ func (h *host) pickRecentFile() {
 func (h *host) choosePictures() {
 	ex := &h.state.Explorer
 	editable := ex.CanEdit()
-	paths, err := chooseFiles(h.hwnd, "Images\x00*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp", "Choose photos", ex.Tab().Current.Path, editable)
+	paths, err := chooseFiles(h.hwnd, "Images\x00*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp;*.tif;*.tiff;*.ico;*.heic;*.heif;*.avif", "Choose photos", ex.Tab().Current.Path, editable)
 	if err != nil {
 		h.state.Status = err.Error()
 		return

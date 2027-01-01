@@ -49,3 +49,18 @@ func TestPhotoFavoritesAndPalette(t *testing.T) {
 		t.Fatal(c)
 	}
 }
+
+func TestWindowsCodecPhotoTypesAndWallpaperBoundary(t *testing.T) {
+	for _, ext := range []string{".tif", ".tiff", ".ico", ".heic", ".heif", ".avif"} {
+		path := filepath.Join(t.TempDir(), "photo"+ext)
+		if !IsPhoto(path) || !IsWindowsCodecPhoto(path) {
+			t.Fatalf("unsupported photo type %s", ext)
+		}
+		if CleanWallpaperPath(path) != "" {
+			t.Fatalf("optional codec incorrectly enabled for wallpaper: %s", ext)
+		}
+	}
+	if IsWindowsCodecPhoto("photo.jpg") || IsWindowsCodecPhoto("photo.svg") {
+		t.Fatal("unexpected fallback type")
+	}
+}

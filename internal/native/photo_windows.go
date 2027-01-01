@@ -39,7 +39,7 @@ func (h *host) startPhotoWorker() {
 	}
 	ch, hwnd := h.photoResult, h.hwnd
 	go func() {
-		ch <- photoLoad{generation: gen, photo: model.LoadPhotoObserved(path, func(p model.PhotoProgress) {
+		ch <- photoLoad{generation: gen, photo: loadPhotoPlatform(path, func(p model.PhotoProgress) {
 			ch <- photoLoad{generation: gen, progress: &p}
 			pPostMessage.Call(hwnd, 0x8023, 0, 0)
 		})}
@@ -69,7 +69,7 @@ func (h *host) finishPhoto() {
 	}
 }
 func (h *host) photoPicker() {
-	paths, e := chooseFiles(h.hwnd, "Images\x00*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp\x00All files\x00*.*", "Open photos", "", true)
+	paths, e := chooseFiles(h.hwnd, "Images\x00*.png;*.jpg;*.jpeg;*.gif;*.bmp;*.webp;*.tif;*.tiff;*.ico;*.heic;*.heif;*.avif\x00All files\x00*.*", "Open photos", "", true)
 	if e != nil {
 		h.state.Status = e.Error()
 		return
@@ -128,7 +128,7 @@ func (h *host) requestPhotoThumbs() {
 		}
 		ch, hwnd := h.photoThumbResult, h.hwnd
 		go func() {
-			ch <- photoThumbnail{path, model.LoadPhotoThumbnail(path)}
+			ch <- photoThumbnail{path, loadPhotoThumbnailPlatform(path)}
 			pPostMessage.Call(hwnd, 0x8045, 0, 0)
 		}()
 		return
