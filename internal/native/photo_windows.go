@@ -188,6 +188,8 @@ func (h *host) togglePhotoFullscreen() {
 func (h *host) photoExtraAction(a string) bool {
 	p := &h.state.Photo
 	switch a {
+	case "photo:copy":
+		h.requestPhotoCopy()
 	case "photo:gallery":
 		h.stopGIF()
 		p.Gallery = true

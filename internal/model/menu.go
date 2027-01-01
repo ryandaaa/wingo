@@ -21,6 +21,15 @@ func (s *State) Context(action string, x, y float64) {
 	}
 	var items []MenuItem
 	switch {
+	case action == "photo:canvas" && s.Window == "Photo":
+		if s.Photo.Gallery || s.Photo.Loading || s.Photo.Image == nil || s.Photo.Error != "" {
+			return
+		}
+		label := "Copy image"
+		if s.Photo.GIF != nil {
+			label = "Copy current frame"
+		}
+		items = []MenuItem{{label, "copy", "photo:copy"}}
 	case strings.HasPrefix(action, "task:select:") && s.Window == "Tasks":
 		token := strings.TrimPrefix(action, "task:select:")
 		p, ok := s.ResolveTaskProcess(token)

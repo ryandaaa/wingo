@@ -892,6 +892,14 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		if h.state.Window == "Photo" {
 			handled := true
 			switch wp {
+			case 'C':
+				if held {
+					if lp&(1<<30) == 0 {
+						h.requestPhotoCopy()
+					}
+				} else {
+					handled = false
+				}
 			case 0x25, 0x21:
 				h.photoStep(-1)
 			case 0x08:
@@ -1537,6 +1545,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		return 0
 	case 0x8072:
 		h.finishEjectInventory()
+		h.redraw(hwnd)
+		return 0
+	case 0x8074:
+		h.finishPhotoCopy()
 		h.redraw(hwnd)
 		return 0
 	case 0x8073:

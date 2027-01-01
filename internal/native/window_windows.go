@@ -163,6 +163,8 @@ type host struct {
 	photoPending                                         string
 	photoBusy                                            bool
 	photoResult                                          chan photoLoad
+	photoCopyBusy                                        bool
+	photoCopyResult                                      chan photoClipboardResult
 	photoPan                                             photoPan
 	photoThumbBusy                                       bool
 	photoThumbResult                                     chan photoThumbnail

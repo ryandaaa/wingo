@@ -802,8 +802,11 @@ func (c *canvas) renderContextMenu() {
 }
 func (c *canvas) contextMenu() {
 	old := c.p
-	if c.s.Window == "Tasks" {
+	switch c.s.Window {
+	case "Tasks":
 		c.p = utilityPalette(taskPalette(c.s.Dark), c.s)
+	case "Photo":
+		c.p = utilityPalette(photoPalette(c.s.Dark), c.s)
 	}
 	defer func() { c.p = old }()
 	m := c.s.Menu
