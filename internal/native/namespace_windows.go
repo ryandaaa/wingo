@@ -243,6 +243,7 @@ func (h *host) beginRecycleRestore() {
 	if answer != 6 {
 		return
 	}
+	h.clearLiveHistory()
 	h.recycleRestoreBusy = true
 	h.state.Status = "Restoring selected item…"
 	if h.restoreResults == nil {

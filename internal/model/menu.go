@@ -272,6 +272,8 @@ func (s *State) Context(action string, x, y float64) {
 			items = []MenuItem{{"Refresh", "refresh-cw", "refresh"}}
 		} else if s.Explorer.LiveEdit && s.Explorer.LiveUndoAvailable && s.Explorer.CanEdit() {
 			items = append(items, MenuItem{"Undo last move or rename…", "arrow-left", "fileop:undo"})
+		} else if s.Explorer.LiveEdit && s.Explorer.LiveRedoAvailable && s.Explorer.CanEdit() {
+			items = append(items, MenuItem{"Redo last move or rename…", "arrow-right", "fileop:redo"})
 		}
 		if _, ok := s.CommandFolder(true); ok {
 			items = append(items, MenuItem{"Open Command Prompt here", "terminal", "folder-command:current"})

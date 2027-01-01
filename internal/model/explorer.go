@@ -73,6 +73,7 @@ type Explorer struct {
 	ReadOnly            bool
 	LiveEdit            bool
 	LiveUndoAvailable   bool
+	LiveRedoAvailable   bool
 	FindLocked          bool
 	Clipboard           FileClipboard
 	Undo                []FileMove

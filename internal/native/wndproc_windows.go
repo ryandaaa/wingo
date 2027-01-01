@@ -1359,9 +1359,16 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			h.fileAction("cut")
 		case held && wp == 'V' && h.state.Focus == "" && h.state.Window == "Files":
 			h.fileAction("paste")
-		case held && wp == 'Z' && h.state.Focus == "" && h.state.Window == "Files":
+		case held && !extend && wp == 'Z' && h.state.Focus == "" && h.filesKeyScope():
+			if lp&(1<<30) != 0 {
+				return 0
+			}
 			if !h.namespaceAction("fileop:undo") && !h.liveFileAction("fileop:undo") {
 				h.state.Act("fileop:undo")
+			}
+		case held && !extend && wp == 'Y' && h.state.Focus == "" && h.filesKeyScope():
+			if lp&(1<<30) == 0 && !h.namespaceAction("fileop:redo") {
+				h.liveFileAction("fileop:redo")
 			}
 		case wp == 0x71 && h.state.Focus == "" && h.state.Window == "Files":
 			if !h.namespaceAction("fileop:rename") && !h.liveFileAction("fileop:rename") {

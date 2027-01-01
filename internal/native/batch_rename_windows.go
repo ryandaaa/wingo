@@ -165,8 +165,7 @@ func (h *host) batchRenameAction(a string) bool {
 		h.state.CloseBatchRename()
 		h.state.Status = ""
 		h.liveFileBusy = true
-		h.liveUndo = nil
-		h.state.Explorer.LiveUndoAvailable = false
+		h.clearLiveHistory()
 		job := newLiveFileProgress(h.hwnd, plan)
 		job.Tracker.Track(sources)
 		job.Tracker.EnableTracking()

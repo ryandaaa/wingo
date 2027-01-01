@@ -19,6 +19,7 @@ type liveUndoRecord struct {
 	Root, Original, Current string
 	Identity                recycleIdentity
 	Dir                     bool
+	Redo                    bool
 }
 
 func liveUndoIdentity(path string) (recycleIdentity, bool, bool) {
@@ -164,13 +165,37 @@ func executeLiveUndo(record liveUndoRecord) error {
 	}
 	return nil
 }
-func (h *host) beginLiveUndo() {
+
+// Flip the same verified identity, not a fresh path-based operation. Only
+// retain a redo/undo record after rechecking the post-operation location.
+func reversedLiveUndo(record liveUndoRecord) *liveUndoRecord {
+	record.Original, record.Current = record.Current, record.Original
+	record.Redo = !record.Redo
+	return verifyLiveUndo(&record)
+}
+
+func (h *host) clearLiveHistory() {
+	h.liveUndo = nil
+	h.state.Explorer.LiveUndoAvailable = false
+	h.state.Explorer.LiveRedoAvailable = false
+}
+func (h *host) setLiveHistory(record *liveUndoRecord) {
+	h.liveUndo = record
+	h.state.Explorer.LiveUndoAvailable = record != nil && !record.Redo
+	h.state.Explorer.LiveRedoAvailable = record != nil && record.Redo
+}
+
+func (h *host) beginLiveUndo(redo bool) {
 	if h.liveFileBusy || h.recycleRestoreBusy {
 		h.state.Status = "Wait for the current file operation"
 		return
 	}
-	if h.liveUndo == nil {
-		h.state.Status = "No safe WinGo undo record; use Windows File Explorer or Recycle Bin"
+	if !h.state.Explorer.CanEdit() || !h.state.Explorer.LiveEdit {
+		h.state.Status = "Open an editable folder first"
+		return
+	}
+	if h.liveUndo == nil || h.liveUndo.Redo != redo {
+		h.state.Status = "No safe WinGo undo or redo record"
 		return
 	}
 	record := *h.liveUndo
@@ -178,8 +203,16 @@ func (h *host) beginLiveUndo() {
 		h.state.Status = "Undo belongs to another editable folder"
 		return
 	}
-	title, _ := windows.UTF16PtrFromString("Undo last file move?")
-	msg, _ := windows.UTF16PtrFromString("Return this item to its original location?\n\n" + record.Current + "\n→ " + record.Original + "\n\nExisting files will not be overwritten.")
+	op := "undo"
+	label := "Undo last file move?"
+	prompt := "Return this item to its original location?"
+	if redo {
+		op = "redo"
+		label = "Redo last file move?"
+		prompt = "Repeat the last move or rename?"
+	}
+	title, _ := windows.UTF16PtrFromString(label)
+	msg, _ := windows.UTF16PtrFromString(prompt + "\n\n" + record.Current + "\n→ " + record.Original + "\n\nExisting files will not be overwritten.")
 	answer, _, _ := pNoteMessage.Call(h.hwnd, uintptr(unsafe.Pointer(msg)), uintptr(unsafe.Pointer(title)), 0x134)
 	runtime.KeepAlive(title)
 	runtime.KeepAlive(msg)
@@ -188,13 +221,18 @@ func (h *host) beginLiveUndo() {
 	}
 	h.liveFileBusy = true
 	h.state.FileJob = model.FileJobView{}
-	h.state.Status = "Returning the selected item…"
+	h.state.Status = "Moving the selected item…"
 	if h.liveFileResult == nil {
 		h.liveFileResult = make(chan liveFileResult, 1)
 	}
 	ch, hwnd := h.liveFileResult, h.hwnd
 	go func() {
-		ch <- liveFileResult{plan: model.LiveFilePlan{Op: "undo"}, err: executeLiveUndo(record)}
+		err := executeLiveUndo(record)
+		var next *liveUndoRecord
+		if err == nil {
+			next = reversedLiveUndo(record)
+		}
+		ch <- liveFileResult{plan: model.LiveFilePlan{Op: op}, err: err, undo: next}
 		pPostMessage.Call(hwnd, 0x802d, 0, 0)
 	}()
 }

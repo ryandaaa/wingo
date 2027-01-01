@@ -31,8 +31,7 @@ func (h *host) beginLiveFile(p model.LiveFilePlan) {
 	}
 	p.Root = h.state.Explorer.Root
 	p.Sources = append([]string(nil), p.Sources...)
-	h.liveUndo = nil
-	h.state.Explorer.LiveUndoAvailable = false
+	h.clearLiveHistory()
 	h.liveFileBusy = true
 	h.state.Status = ""
 	job := newLiveFileProgress(h.hwnd, p)
@@ -61,21 +60,24 @@ func (h *host) finishLiveFile() {
 		if result.plan.Op == "portable-copy" {
 			h.portableCopyBusy = false
 		}
-		if result.plan.Op == "undo" {
+		if result.plan.Op == "undo" || result.plan.Op == "redo" {
 			if result.err != nil {
 				h.state.Status = result.err.Error()
 			} else {
-				h.liveUndo = nil
-				h.state.Explorer.LiveUndoAvailable = false
-				h.state.Status = "Item returned to its original location"
-				h.state.Notify("Files", "Undo finished", "The selected item was returned.", "folder-open")
+				h.setLiveHistory(result.undo)
+				if result.plan.Op == "redo" {
+					h.state.Status = "Move or rename repeated"
+					h.state.Notify("Files", "Redo finished", "The selected move or rename was repeated.", "folder-open")
+				} else {
+					h.state.Status = "Item returned to its original location"
+					h.state.Notify("Files", "Undo finished", "The selected item was returned.", "folder-open")
+				}
 			}
 		} else {
 			h.liveJob = nil
 			h.state.FileJob = result.view
 			h.state.Status = ""
-			h.liveUndo = result.undo
-			h.state.Explorer.LiveUndoAvailable = result.undo != nil
+			h.setLiveHistory(result.undo)
 			if result.view.AllConfirmed() {
 				h.state.Notify("Files", "File operation finished", "Windows confirmed all requested items.", "folder-open")
 			}
@@ -85,7 +87,7 @@ func (h *host) finishLiveFile() {
 		}
 		// Never reuse an internal cut list after an interrupted or partly
 		// successful move; the user must choose the current items again.
-		if result.plan.Op == "move" || result.plan.Op == "undo" {
+		if result.plan.Op == "move" || result.plan.Op == "undo" || result.plan.Op == "redo" {
 			h.liveCut = nil
 			h.liveCutSeq = 0
 		}
@@ -194,7 +196,9 @@ func (h *host) liveFileAction(a string) bool {
 	case "delete":
 		h.beginLiveFile(model.LiveFilePlan{Op: "delete", Sources: ex.SelectedPaths()})
 	case "undo":
-		h.beginLiveUndo()
+		h.beginLiveUndo(false)
+	case "redo":
+		h.beginLiveUndo(true)
 	case "restore":
 		h.state.Status = "Use Windows File Explorer or Recycle Bin to undo this native operation"
 	default:

@@ -29,7 +29,7 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     $previousNativeFiles = $env:WINGO_TEST_NATIVE_FILES
     $env:WINGO_TEST_NATIVE_FILES = '1'
     try {
-        go test -v -count=1 -timeout 25s ./internal/native -run '^Test(RecycleRestoreHandleSandbox|LiveUndoTemporaryRename|BatchRenameNativePreviewNoOverwriteAndRollback|PortableCopyNativeNoOverwriteAndPartialCleanup)$'
+        go test -v -count=1 -timeout 25s ./internal/native -run '^Test(RecycleRestoreHandleSandbox|LiveUndoTemporaryRename|LiveUndoTemporaryMoveRedo|BatchRenameNativePreviewNoOverwriteAndRollback|PortableCopyNativeNoOverwriteAndPartialCleanup)$'
         if ($LASTEXITCODE -ne 0) { throw 'Native non-replacement rename fixture failed' }
     } finally {
         $env:WINGO_TEST_NATIVE_FILES = $previousNativeFiles

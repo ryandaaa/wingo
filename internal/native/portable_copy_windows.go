@@ -205,8 +205,7 @@ func (h *host) beginPortableCopy() {
 	plan := model.LiveFilePlan{Op: "portable-copy", Sources: []string{row.ID}, Destination: folder}
 	h.liveFileBusy = true
 	h.portableCopyBusy = true
-	h.liveUndo = nil
-	h.state.Explorer.LiveUndoAvailable = false
+	h.clearLiveHistory()
 	job := newLiveFileProgress(h.hwnd, plan)
 	job.Tracker.Track(plan.Sources)
 	job.Tracker.EnableTracking()

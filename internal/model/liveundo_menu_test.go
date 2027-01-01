@@ -18,11 +18,26 @@ func TestLiveUndoMenuScope(t *testing.T) {
 	if !found {
 		t.Fatal("undo unavailable")
 	}
+	s.Explorer.LiveUndoAvailable = false
+	s.Explorer.LiveRedoAvailable = true
+	s.Context("noop", 10, 10)
+	found = false
+	for _, v := range s.Menu.Items {
+		if v.Action == "fileop:redo" {
+			found = true
+		}
+		if v.Action == "fileop:undo" {
+			t.Fatal("invalid undo exposed")
+		}
+	}
+	if !found {
+		t.Fatal("redo unavailable")
+	}
 	s.Explorer.ShowNamespace(RecycleNamespace)
 	s.Context("noop", 10, 10)
 	for _, v := range s.Menu.Items {
-		if v.Action == "fileop:undo" {
-			t.Fatal("undo exposed in read-only namespace")
+		if v.Action == "fileop:undo" || v.Action == "fileop:redo" {
+			t.Fatal("undo/redo exposed in read-only namespace")
 		}
 	}
 }
