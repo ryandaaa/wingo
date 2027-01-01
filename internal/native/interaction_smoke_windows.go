@@ -53,6 +53,12 @@ func (h *host) saveInteractionResult() {
 }
 func (h *host) finishInteraction() { h.saveInteractionResult(); pDestroyWindow.Call(h.hwnd) }
 func (h *host) interactionHit(action string, fraction float64) (int, int, bool) {
+	// A synthetic SendMessage action can invalidate a normal HWND without
+	// immediately delivering WM_PAINT. Look up the current frame, not the
+	// hit map from the location that was visible before the action.
+	if h.dirty && !h.state.IndependentDock() {
+		pUpdate.Call(h.hwnd)
+	}
 	for _, v := range h.frame.Hits {
 		if v.Action == action {
 			return int((v.Rect.X + v.Rect.W*fraction) * h.frame.Scale), int((v.Rect.Y + v.Rect.H/2) * h.frame.Scale), true
@@ -476,9 +482,11 @@ func (h *host) interactionTick() {
 			return
 		}
 		h.interactionPass("Typeahead selects actual sandbox file without launching")
+		h.redraw(h.hwnd)
+		pUpdate.Call(h.hwnd)
 		folder := filepath.Join(ex.Tab().Current.Path, "Design")
 		x, y, ok = h.interactionHit("go:"+folder, .5)
-		if !ok {
+		if !ok || h.frame.HitAt(float64(x), float64(y)) != "go:"+folder {
 			h.interactionFail("Pin candidate in sandbox folder")
 			return
 		}
