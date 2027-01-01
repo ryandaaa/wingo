@@ -34,6 +34,12 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     # Report actual native availability and silent WAV metadata, never fabricate playback.
     go test -v -count=1 ./internal/native -run '^TestNativeMFPlayLocalSilentWave$'
     if ($LASTEXITCODE -ne 0) { throw 'Native silent-media metadata smoke failed' }
+    $env:WINGO_TEST_NATIVE_PLAYBACK = '1'
+    go test -v -count=1 -timeout 30s ./internal/native -run '^TestNativeMFPlaySilentPlayback$'
+    Remove-Item Env:WINGO_TEST_NATIVE_PLAYBACK -ErrorAction SilentlyContinue
+    if ($LASTEXITCODE -ne 0) { throw 'Native silent playback verification failed' }
+    go test -v -count=1 -timeout 25s ./internal/native -run '^TestNativeShellSurface(ExitBarrier|VerifiesDisposableChild)$'
+    if ($LASTEXITCODE -ne 0) { throw 'Owned surface exit barrier verification failed' }
     $env:WINGO_TEST_PLAYER_SMOKE = '1'
     go test -v -count=1 -timeout 30s ./internal/native -run '^TestNativePlayerWindowSmoke$'
     Remove-Item Env:WINGO_TEST_PLAYER_SMOKE -ErrorAction SilentlyContinue

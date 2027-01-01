@@ -405,7 +405,8 @@ func Run(s *model.State) error {
 	}
 	style, exstyle := uintptr(0x00CF0000), uintptr(0)
 	x, y := uintptr(0x80000000), uintptr(0x80000000)
-	if s.Window == "Notes" {
+	if s.Window == "Notes" || s.Window == "Player" {
+		// Keep native child video/editor pixels out of the parent paint.
 		style |= 0x02000000
 	}
 	if s.IndependentDock() {

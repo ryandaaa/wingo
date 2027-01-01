@@ -135,6 +135,23 @@ func mediaTimeValue(pv propVariant) (int64, bool) {
 	}
 	return int64(pv.Ptr), true
 }
+
+// Only use the actual currently installed media item, never the duration
+// of a preloaded or unrelated path, when the live player omits duration.
+func (p *nativeMediaPlayer) itemDuration() (int64, bool) {
+	var item uintptr
+	if e := p.method(18, uintptr(unsafe.Pointer(&item))); e != nil || item == 0 {
+		return 0, false
+	}
+	defer com(item, 2)
+	var pv propVariant
+	hr := com(item, 13, uintptr(unsafe.Pointer(&mfp100ns)), uintptr(unsafe.Pointer(&pv)))
+	defer pPropVariantClear.Call(uintptr(unsafe.Pointer(&pv)))
+	if failed(hr) {
+		return 0, false
+	}
+	return mediaTimeValue(pv)
+}
 func (p *nativeMediaPlayer) snapshot() model.PlayerSnapshot {
 	var s model.PlayerSnapshot
 	var state uint32
@@ -147,6 +164,9 @@ func (p *nativeMediaPlayer) snapshot() model.PlayerSnapshot {
 	}
 	s.Position, s.PositionKnown = p.durationSlot(8)
 	s.Duration, s.DurationKnown = p.durationSlot(9)
+	if !s.DurationKnown || s.Duration <= 0 {
+		s.Duration, s.DurationKnown = p.itemDuration()
+	}
 	if s.Duration <= 0 {
 		s.DurationKnown = false
 	}
