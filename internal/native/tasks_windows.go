@@ -10,7 +10,6 @@ import (
 	"golang.org/x/sys/windows/registry"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -367,6 +366,7 @@ func (h *host) taskAction(a string) bool {
 	default:
 		if v, ok := strings.CutPrefix(a, "task:tab:"); ok {
 			s.TaskTab = v
+			s.Status = ""
 			s.TaskScroll = 0
 			s.TaskSelected = 0
 			if v == "Startup apps" {
@@ -378,18 +378,20 @@ func (h *host) taskAction(a string) bool {
 			s.TaskMetric = v
 			return true
 		}
+		if v, ok := strings.CutPrefix(a, "task:locate:"); ok {
+			return h.taskExecutableAction(v, false)
+		}
+		if v, ok := strings.CutPrefix(a, "task:copy-exe:"); ok {
+			return h.taskExecutableAction(v, true)
+		}
 		if v, ok := strings.CutPrefix(a, "task:select:"); ok {
-			pid, e := strconv.ParseUint(v, 10, 32)
-			if e == nil {
-				for _, p := range s.Tasks.Processes {
-					if p.PID == uint32(pid) {
-						s.TaskSelected = p.PID
-						s.TaskSelectedCreated = p.Created
-						s.TaskDetailScroll = 0
-						s.TaskProcessHistory = []model.TaskSample{processTaskSample(p, s.Tasks.MemoryTotal)}
-						break
-					}
-				}
+			p, valid := s.ResolveTaskProcess(v)
+			if valid {
+				s.Status = ""
+				s.TaskSelected = p.PID
+				s.TaskSelectedCreated = p.Created
+				s.TaskDetailScroll = 0
+				s.TaskProcessHistory = []model.TaskSample{processTaskSample(p, s.Tasks.MemoryTotal)}
 			}
 			return true
 		}

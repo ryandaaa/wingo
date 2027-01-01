@@ -15,3 +15,24 @@ WinGo is an independent native Go implementation, informed by the behavior of Wi
 | Production logon | Design/readiness gate only | No permanent shell registration or production installation |
 
 See [production gate](docs/PRODUCTION-GATE.md) and [integration notes](docs/INTEGRATIONS.md). No numerical completion percentage is inferred from cross-compilation or screenshots.
+
+
+## Scope boundary
+
+The active target is the desktop shell itself: desktop, top bar, input,
+window management, Files, search, quick settings, recovery and eventual
+production readiness. Task Manager and the existing Notes, Calculator,
+Photos and media workflows can improve when needed. Existing utilities
+remain available and receive defect fixes, but this pass does not expand
+screen recording/advanced capture, advanced archive formats/encryption,
+disk cleanup, registry/event/device/disk management, weather/GPU widgets,
+desktop fences, plugins, debloat or deep system/security tuning. This avoids
+rebuilding separate general-purpose tools instead of finishing the shell.
+
+Remaining blockers are explicit: real third-party tray registration and
+callbacks with verified sender identity; physical three-finger operation and
+recovery plus verified four-finger mapping; actual per-app jump-list
+availability and reliable pinned membership; full multi-display temporary
+shell coordination; and real laptop regression/performance tests. Production
+logon registration is a later, separately guarded stage, not a preview
+requirement or a completed feature.

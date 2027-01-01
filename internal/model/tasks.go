@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -149,4 +150,30 @@ func (s ProcessSnapshot) Sample() TaskSample {
 		a.MemoryKnown = true
 	}
 	return a
+}
+
+// Bind row and context-menu actions to the exact observed process lifetime,
+// not a PID that Windows may recycle between rendering and a click.
+func TaskProcessToken(p Process) string { return fmt.Sprintf("%d:%d", p.PID, p.Created) }
+func (s *State) ResolveTaskProcess(token string) (Process, bool) {
+	pidText, createdText, ok := strings.Cut(token, ":")
+	if !ok {
+		return Process{}, false
+	}
+	pid, e1 := strconv.ParseUint(pidText, 10, 32)
+	created, e2 := strconv.ParseUint(createdText, 10, 64)
+	if e1 != nil || e2 != nil {
+		return Process{}, false
+	}
+	var out Process
+	matches := 0
+	for _, p := range s.Tasks.Processes {
+		if p.PID == uint32(pid) {
+			matches++
+			if p.Created == created {
+				out = p
+			}
+		}
+	}
+	return out, matches == 1 && out.PID == uint32(pid) && out.Created == created
 }

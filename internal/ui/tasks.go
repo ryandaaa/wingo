@@ -218,6 +218,7 @@ func (c *canvas) tasks() {
 	if !s.NativeMode {
 		status = "Design fixture (sample values)"
 	}
+	status = c.ellipsis(status, max(20., r.W-70-c.measure(refresh, 12, 400)), 12, 400)
 	c.opticalText(status, r.X+25, r.Bottom()-18, 12, 400, c.p.Sub)
 	c.rightText(refresh, r.Right()-26, c.opticalBaseline(r.Bottom()-18, 12, 400), 12, 400, c.p.Sub)
 
@@ -479,8 +480,8 @@ func (c *canvas) taskProcesses(r model.Rect, colors []string) {
 			continue
 		}
 		q := model.Rect{X: x + 4, Y: y, W: w - 8, H: 46}
-		act := fmt.Sprintf("task:select:%d", p.PID)
-		if s.TaskSelected == p.PID {
+		act := "task:select:" + model.TaskProcessToken(p)
+		if s.TaskSelected == p.PID && s.TaskSelectedCreated == p.Created {
 			c.rr(q.X, q.Y+2, q.W, q.H-4, 14, blendColor(c.p.Paper, colors[0], .14))
 		} else if c.s.Hover == act {
 			c.rr(q.X, q.Y+2, q.W, q.H-4, 14, c.p.Soft)

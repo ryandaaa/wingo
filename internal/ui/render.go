@@ -801,6 +801,11 @@ func (c *canvas) renderContextMenu() {
 	c.scrolls = append(c.scrolls, layer.scrolls...)
 }
 func (c *canvas) contextMenu() {
+	old := c.p
+	if c.s.Window == "Tasks" {
+		c.p = utilityPalette(taskPalette(c.s.Dark), c.s)
+	}
+	defer func() { c.p = old }()
 	m := c.s.Menu
 	// Measure the actual labels, including equal left/right gutters,
 	// rather than reserving a fixed blank area on every context menu.

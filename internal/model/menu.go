@@ -21,6 +21,13 @@ func (s *State) Context(action string, x, y float64) {
 	}
 	var items []MenuItem
 	switch {
+	case strings.HasPrefix(action, "task:select:") && s.Window == "Tasks":
+		token := strings.TrimPrefix(action, "task:select:")
+		p, ok := s.ResolveTaskProcess(token)
+		if !ok || p.PID == 0 || p.Created == 0 {
+			return
+		}
+		items = []MenuItem{{"Open file location", "folder-open", "task:locate:" + token}, {"Copy executable path", "copy", "task:copy-exe:" + token}}
 	case action == "desktop:background" && s.DesktopLayer() && s.Window == "":
 		toggle := "Hide desktop icons"
 		if s.DesktopIconsHidden {
