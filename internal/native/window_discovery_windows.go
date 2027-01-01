@@ -98,6 +98,9 @@ func (h *host) finishWindowDiscovery() {
 			h.rememberSwitcherForeground(fg, false)
 		}
 		h.reconcileWindows()
+		if h.state.BrutalActive {
+			h.state.WorkspaceLoading = false
+		}
 		h.hideMinimizedCaptionStubs()
 		h.reconcileTopBarMaximized()
 		h.updateTiling(false)

@@ -7,6 +7,10 @@ import (
 
 func (c *canvas) workspacePanel() {
 	s := c.s
+	if s.BrutalActive {
+		c.temporaryWindowOverview()
+		return
+	}
 	groups := s.Workspaces.Groups
 	canManage := s.Workspaces.Available && s.Workspaces.RegistryOrdered && !s.BrutalActive && !s.WorkspaceLoading
 	moving := canManage && s.WorkspaceMoveMode
@@ -41,11 +45,7 @@ func (c *canvas) workspacePanel() {
 	}
 	y += 48
 	fy := r.Bottom() - 49
-	if s.BrutalActive {
-		c.opticalText(c.ellipsis("Windows desktop controls require Explorer.", w-170, 12, 500), x, fy+8, 12, 500, c.p.Sub)
-		c.opticalText(c.ellipsis("Your open apps are shown above.", w-170, 12, 400), x, fy+25, 12, 400, c.p.Sub)
-		c.bloomAction(model.Rect{X: r.Right() - 170, Y: fy, W: 152, H: 35}, "shell:return", "Return to Windows", "arrow-left", c.p.Soft, c.p.Ink)
-	} else if moving {
+	if moving {
 		c.bloomAction(model.Rect{X: x, Y: fy, W: 100, H: 35}, "workspace:cancel-move", "Cancel", "x", c.p.Soft, c.p.Ink)
 		if _, _, ok := s.Workspaces.ResolveMove(s.WorkspaceSelected, s.WorkspaceTarget); ok {
 			c.bloomAction(model.Rect{X: r.Right() - 162, Y: fy, W: 144, H: 35}, "workspace:move", "Move window", "arrow-right", fill, ink)

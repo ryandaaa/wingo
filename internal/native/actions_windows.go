@@ -88,6 +88,10 @@ func (h *host) systemAction(a string) bool {
 	}
 	if a == "desktop:show" && h.state.IndependentDock() {
 		h.showDesktopAction()
+		if h.state.Panel == "Workspaces" {
+			h.state.Panel = ""
+			h.state.Focus = ""
+		}
 		return true
 	}
 	if a == "shell:return" && !h.state.IndependentWindow() {

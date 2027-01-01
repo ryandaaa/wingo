@@ -25,6 +25,7 @@ func TestWorkspaceAndPreviewControlsDPI(t *testing.T) {
 		sameControlY(t, f, "workspace:close-ask", "workspace:move-mode")
 		hitRect(t, f, "workspace:switch:b")
 		s.BrutalActive = true
+		s.WindowGroups = map[string][]model.WindowRef{"Files": {rows[0].Ref, rows[1].Ref}}
 		f = e.Render(s, 1366, 768, scale)
 		for _, h := range f.Hits {
 			if h.Action == "workspace:new" || h.Action == "workspace:switch:b" {
@@ -32,6 +33,8 @@ func TestWorkspaceAndPreviewControlsDPI(t *testing.T) {
 			}
 		}
 		hitRect(t, f, "shell:return")
+		hitRect(t, f, "activate-window:"+rows[0].Ref.ActionID())
+		hitRect(t, f, "desktop:show")
 		s.BrutalActive = false
 		s.Panel = "Windows"
 		s.GroupPreview = true

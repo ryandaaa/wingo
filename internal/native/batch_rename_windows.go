@@ -19,7 +19,7 @@ type pinnedRename struct {
 }
 
 func executeBatchRename(d model.BatchRenameDraft, job *liveFileProgress) error {
-	return executeBatchRenameWith(d, job, renameRecycleHandle)
+	return executeBatchRenameWith(d, job, renameSameParentHandle)
 }
 
 func executeBatchRenameWith(d model.BatchRenameDraft, job *liveFileProgress, rename func(windows.Handle, windows.Handle, string) error) error {

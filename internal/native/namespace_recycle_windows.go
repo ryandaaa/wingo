@@ -266,7 +266,7 @@ func scanRecycleDir(bin, drive, sid string, result *model.NamespaceListing, nati
 	return partial
 }
 
-// FileRenameInfo requests ReplaceIfExists=false and uses a pinned destination
+// FileRenameInformation requests ReplaceIfExists=false and uses a pinned destination
 // directory HANDLE, not a path-based move. Existing files can never be
 // overwritten. Handles are re-opened and their identities/metadata rechecked.
 type recycleRenameInfo struct {
@@ -277,6 +277,26 @@ type recycleRenameInfo struct {
 }
 
 func renameRecycleHandle(source, parent windows.Handle, name string) error {
+	if parent == 0 || parent == windows.InvalidHandle {
+		return errors.New("Missing verified target directory")
+	}
+	return nativeRenameHandle(source, parent, name)
+}
+
+// Same-parent renames use the native simple-name form with RootDirectory
+// null, not Win32's process-CWD-relative form. The caller pins the source's
+// parent; replacement remains false. See FILE_RENAME_INFORMATION.
+func renameSameParentHandle(source, parent windows.Handle, name string) error {
+	if parent == 0 || parent == windows.InvalidHandle {
+		return errors.New("Missing verified source directory")
+	}
+	return nativeRenameHandle(source, 0, name)
+}
+
+func nativeRenameHandle(source, parent windows.Handle, name string) error {
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `\/:`) {
+		return errors.New("Invalid relative file name")
+	}
 	wide, e := windows.UTF16FromString(name)
 	if e != nil {
 		return e
@@ -287,7 +307,8 @@ func renameRecycleHandle(source, parent windows.Handle, name string) error {
 	hdr.Length = uint32((len(wide) - 1) * 2)
 	off := unsafe.Offsetof(recycleRenameInfo{}.Name)
 	copy(unsafe.Slice((*uint16)(unsafe.Pointer(&buf[off])), len(wide)), wide)
-	e = windows.SetFileInformationByHandle(source, windows.FileRenameInfo, &buf[0], uint32(len(buf)))
+	var status windows.IO_STATUS_BLOCK
+	e = windows.NtSetInformationFile(source, &status, &buf[0], uint32(len(buf)), windows.FileRenameInformation)
 	runtime.KeepAlive(buf)
 	return e
 }

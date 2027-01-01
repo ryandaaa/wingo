@@ -155,7 +155,11 @@ func executeLiveUndo(record liveUndoRecord) error {
 	if recycleIdentityOf(info) != record.Identity {
 		return errors.New("Undo item changed; nothing moved")
 	}
-	if err := renameRecycleHandle(source, parent, filepath.Base(record.Original)); err != nil {
+	rename := renameRecycleHandle
+	if strings.EqualFold(filepath.Dir(record.Original), filepath.Dir(record.Current)) {
+		rename = renameSameParentHandle
+	}
+	if err := rename(source, parent, filepath.Base(record.Original)); err != nil {
 		return fmt.Errorf("Undo not completed (no overwrite): %w", err)
 	}
 	return nil

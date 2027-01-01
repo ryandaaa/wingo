@@ -521,7 +521,12 @@ func (h *host) workspaceAction(a string) bool {
 		s.WorkspaceClosing = false
 		h.workspaceClosePlan = model.WorkspaceRegistry{}
 		s.WorkspaceStatus = ""
-		h.requestWorkspaces("", "")
+		if s.BrutalActive {
+			s.WorkspaceLoading = true
+			h.refreshWindows()
+		} else {
+			h.requestWorkspaces("", "")
+		}
 	case "workspace:move-mode":
 		if !s.BrutalActive && s.Workspaces.Available && s.Workspaces.RegistryOrdered && !s.WorkspaceLoading {
 			s.WorkspaceMoveMode = true
@@ -537,7 +542,12 @@ func (h *host) workspaceAction(a string) bool {
 		s.WorkspaceClosing = false
 		h.workspaceClosePlan = model.WorkspaceRegistry{}
 		s.WorkspaceStatus = ""
-		h.requestWorkspaces("", "")
+		if s.BrutalActive {
+			s.WorkspaceLoading = true
+			h.refreshWindows()
+		} else {
+			h.requestWorkspaces("", "")
+		}
 	case "workspace:close-ask":
 		if h.workspaceBusy || h.smoke != nil {
 			return true

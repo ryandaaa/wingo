@@ -26,6 +26,14 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     if (!$trayProbeProcess.WaitForExit(5000) -or $trayProbeProcess.ExitCode -ne 0 -or (Get-Content $trayProbeOut -Raw).Trim() -ne 'WINGO_STAGING_TRAY_PROTOCOL=1') { throw 'Staging tray probe failed' }
     go test -v -count=1 -timeout 20s ./internal/native -run '^TestLegacyTray(NativeCopyDataFixture|PipeKernelIdentityFixture|SnapshotValidatesBoundedBitmapAndHost)$'
     if ($LASTEXITCODE -ne 0) { throw 'Tray transport fixture failed' }
+    $previousNativeFiles = $env:WINGO_TEST_NATIVE_FILES
+    $env:WINGO_TEST_NATIVE_FILES = '1'
+    try {
+        go test -v -count=1 -timeout 25s ./internal/native -run '^Test(RecycleRestoreHandleSandbox|LiveUndoTemporaryRename|BatchRenameNativePreviewNoOverwriteAndRollback)$'
+        if ($LASTEXITCODE -ne 0) { throw 'Native non-replacement rename fixture failed' }
+    } finally {
+        $env:WINGO_TEST_NATIVE_FILES = $previousNativeFiles
+    }
 
     $captionOut=Join-Path $PWD 'dist/caption-diagnostic-smoke.txt'
     & (Join-Path $PSScriptRoot 'Check-Caption.ps1') -SampleCount 1 -IntervalMs 0 -OutputFile $captionOut

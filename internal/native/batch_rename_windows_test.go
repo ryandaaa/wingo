@@ -45,7 +45,7 @@ func TestBatchRenameNativePreviewNoOverwriteAndRollback(t *testing.T) {
 		if calls == 2 {
 			return errors.New("simulated native error")
 		}
-		return renameRecycleHandle(a, b, name)
+		return renameSameParentHandle(a, b, name)
 	}
 	if err := executeBatchRenameWith(d, nil, failure); err == nil {
 		t.Fatal("expected failure")
