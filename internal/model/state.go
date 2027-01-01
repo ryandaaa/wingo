@@ -66,6 +66,9 @@ type State struct {
 	FilesSidebarScroll, FilesDetailScroll                                                                     int
 	FolderPins, SessionFolderPins                                                                             []string
 	DesktopPositions                                                                                          map[string]DesktopCell
+	AppearanceLooks                                                                                           AppearanceLooks
+	LooksStatus                                                                                               string
+	LooksUnavailable                                                                                          bool
 	DesktopLayoutSaved, DesktopLayoutPrevious                                                                 bool
 	DesktopIconSize                                                                                           string
 	DesktopFiles                                                                                              []DesktopFile
@@ -471,6 +474,9 @@ func (s *State) Act(a string) {
 			s.StudioScroll = 0
 		} else if arg == "wallpaper" {
 			s.StudioPage = "Wallpaper"
+			s.StudioScroll = 0
+		} else if arg == "looks" {
+			s.StudioPage = "Looks"
 			s.StudioScroll = 0
 		}
 	case "sort":

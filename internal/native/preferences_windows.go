@@ -29,6 +29,9 @@ func (h *host) watchPreferences() {
 	if h.state.DesktopLayer() {
 		h.watchDesktopCheckpoint()
 	}
+	if h.state.Window == "Studio" && h.state.StudioPage == "Looks" {
+		h.readLooks(false, true)
+	}
 	stamp, ok := preferenceFileStamp(h.configPath)
 	if !ok || stamp == h.prefStamp {
 		return

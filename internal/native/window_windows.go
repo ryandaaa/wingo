@@ -260,6 +260,8 @@ type host struct {
 	drag                                                 dragState
 	fileExportActive                                     bool
 	prefStamp                                            preferenceStamp
+	looksStamp                                           preferenceStamp
+	looksKnown                                           bool
 	desktopCheckpointStamp                               preferenceStamp
 	desktopCheckpointKnown                               bool
 	layer                                                layeredPresenter

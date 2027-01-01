@@ -20,9 +20,14 @@ func (c *canvas) studio() {
 	}
 	sideW := min(192., r.W*.27)
 	sidePad := 14.
-	for i, n := range []struct{ label, icon, act string }{{"Appearance", "shapes", "studio:top"}, {"Wallpaper", "image", "studio:wallpaper"}, {"Start", "layout-grid", "panel:Start"}, {"Quick settings", "sliders-horizontal", "panel:Quick"}, {"Files", "folder-open", "app:Files"}} {
+	items := []struct{ label, icon, act string }{{"Appearance", "shapes", "studio:top"}, {"Wallpaper", "image", "studio:wallpaper"}}
+	if c.s.NativeMode {
+		items = append(items, struct{ label, icon, act string }{"Saved looks", "layers", "studio:looks"})
+	}
+	items = append(items, []struct{ label, icon, act string }{{"Start", "layout-grid", "panel:Start"}, {"Quick settings", "sliders-horizontal", "panel:Quick"}, {"Files", "folder-open", "app:Files"}}...)
+	for i, n := range items {
 		fill := ""
-		if (i == 0 && c.s.StudioPage != "Wallpaper") || (i == 1 && c.s.StudioPage == "Wallpaper") {
+		if (n.act == "studio:top" && c.s.StudioPage != "Wallpaper" && c.s.StudioPage != "Looks") || (n.act == "studio:wallpaper" && c.s.StudioPage == "Wallpaper") || (n.act == "studio:looks" && c.s.StudioPage == "Looks") {
 			fill = c.p.Active
 		}
 		c.rowButton(model.Rect{X: r.X + sidePad, Y: r.Y + top + 12 + float64(i)*43, W: sideW - 2*sidePad, H: 39}, n.act, n.label, n.icon, fill)
@@ -31,6 +36,10 @@ func (c *canvas) studio() {
 	c.rr(box.X, box.Y, box.W, box.H, 26, c.p.Paper)
 	if c.s.StudioPage == "Wallpaper" {
 		c.studioWallpaper(box)
+		return
+	}
+	if c.s.StudioPage == "Looks" && c.s.NativeMode {
+		c.studioLooks(box)
 		return
 	}
 	pad := min(24., box.W*.045)
