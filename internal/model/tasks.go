@@ -17,6 +17,8 @@ type Process struct {
 	PID, ParentPID, Threads                         uint32
 	Memory                                          uint64 // private resident bytes; never shared working set or commit
 	MemoryKnown                                     bool
+	WorkingSet, PrivateCommit                       uint64
+	CommitAndWorkingSetKnown                        bool
 	CPU                                             float64
 	CPUKnown                                        bool
 	Created, CPUTicks                               uint64

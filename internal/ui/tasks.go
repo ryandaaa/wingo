@@ -53,6 +53,12 @@ func taskString(v float64, known bool, i int) string {
 		}
 		return fmt.Sprintf("%.1f Mbps", v/1e6)
 	}
+	if (i == 0 || i == 4) && v > 0 && v < 10 {
+		if v < .1 {
+			return "<0.1%"
+		}
+		return fmt.Sprintf("%.1f%%", v)
+	}
 	return fmt.Sprintf("%.0f%%", v)
 }
 func (c *canvas) tasks() {
@@ -691,7 +697,7 @@ func (c *canvas) taskDetail(r model.Rect, colors []string) {
 		c.opticalText("Process exited", x, y+70, 18, 630, c.p.Ink)
 		return
 	}
-	if r.H < 550 || r.W >= 520 {
+	if r.H < 550 || r.W >= 520 || s.TaskMetric == "Memory" {
 		c.compactTaskDetail(r, p, colors)
 		return
 	}

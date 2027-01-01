@@ -67,3 +67,32 @@ func TestTaskDetailCompactScrollAndFixedActions(t *testing.T) {
 		}
 	}
 }
+
+func TestTaskMemoryDetailNeverSubstitutesCommitForResident(t *testing.T) {
+	p := model.Process{WorkingSet: 128 << 20, PrivateCommit: 64 << 20, CommitAndWorkingSetKnown: true}
+	title, value := taskProcessHero(p, model.TaskSample{Memory: 5, MemoryKnown: true}, 1)
+	if title != "Private working set" || value != "—" {
+		t.Fatalf("unexpected %q %q", title, value)
+	}
+	rows := taskExtraMemoryRows(p)
+	if rows[0][1] != bytesLabel(p.WorkingSet) || rows[1][1] != bytesLabel(p.PrivateCommit) {
+		t.Fatalf("wrong rows %v", rows)
+	}
+	p.MemoryKnown = true
+	p.Memory = 0
+	_, value = taskProcessHero(p, model.TaskSample{}, 1)
+	if value != bytesLabel(0) {
+		t.Fatalf("known zero %q", value)
+	}
+	p.CommitAndWorkingSetKnown = false
+	rows = taskExtraMemoryRows(p)
+	if rows[0][1] != "—" || rows[1][1] != "—" {
+		t.Fatal("unknown counters presented")
+	}
+	if got := taskDetailMetricRows(1); len(got) != 7 || got[2] != -1 || got[3] != -2 {
+		t.Fatalf("memory details misplaced %v", got)
+	}
+	if got := taskDetailMetricRows(0); len(got) != 5 {
+		t.Fatalf("unnecessary rows %v", got)
+	}
+}

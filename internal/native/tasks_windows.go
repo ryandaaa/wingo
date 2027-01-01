@@ -145,6 +145,11 @@ func processSnapshot() model.ProcessSnapshot {
 			// Only private resident bytes belong in the Memory column. Never
 			// substitute total working set or private commit on older systems.
 			mem := winmem.ReadProcess(h)
+			if mem.CommitAndWorkingSetKnown {
+				p.WorkingSet = mem.WorkingSet
+				p.PrivateCommit = mem.PrivateCommit
+				p.CommitAndWorkingSetKnown = true
+			}
 			if mem.PrivateWorkingSetKnown {
 				p.MemoryKnown = true
 				p.Memory = mem.PrivateWorkingSet
@@ -376,6 +381,7 @@ func (h *host) taskAction(a string) bool {
 		}
 		if v, ok := strings.CutPrefix(a, "task:metric:"); ok {
 			s.TaskMetric = v
+			s.TaskDetailScroll = 0
 			return true
 		}
 		if v, ok := strings.CutPrefix(a, "task:locate:"); ok {

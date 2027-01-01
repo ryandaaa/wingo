@@ -6,6 +6,51 @@ import (
 	"strings"
 )
 
+// Memory graph is private resident as a fraction of total RAM; the
+// headline distinguishes actual bytes from committed/shared counters.
+func taskProcessHero(p model.Process, latest model.TaskSample, metric int) (string, string) {
+	if metric == 1 {
+		if p.MemoryKnown {
+			return "Private working set", bytesLabel(p.Memory)
+		}
+		return "Private working set", "—"
+	}
+	value, known := taskValue(latest, metric)
+	return taskNames[metric], taskString(value, known, metric)
+}
+func taskExtraMemoryRows(p model.Process) [2][2]string {
+	values := [2][2]string{{"Working set (total)", "—"}, {"Private commit", "—"}}
+	if p.CommitAndWorkingSetKnown {
+		values[0][1] = bytesLabel(p.WorkingSet)
+		values[1][1] = bytesLabel(p.PrivateCommit)
+	}
+	return values
+}
+func taskDetailMetricRows(metric int) []int {
+	if metric == 1 {
+		return []int{0, 1, -1, -2, 2, 3, 4}
+	}
+	return []int{0, 1, 2, 3, 4}
+}
+func (c *canvas) taskDetailHistory(r model.Rect, metric int, color string, latest model.TaskSample) {
+	_, known := taskValue(latest, metric)
+	if !known || len(c.s.TaskProcessHistory) < 2 {
+		label := "Collecting samples"
+		if !known {
+			label = "Counter unavailable"
+		}
+		if r.H >= 14 {
+			c.opticalCentered(c.ellipsis(label, r.W-12, 11, 400), r.X+r.W/2, r.Y+r.H/2, 11, 400, c.p.Sub)
+		}
+		return
+	}
+	c.taskPlotHistory(r, metric, color, false, c.s.TaskProcessHistory)
+}
+func (c *canvas) taskExtraMemoryRow(row [2]string, x, y, w float64) {
+	c.opticalText(c.ellipsis(row[0], w*.63, 12, 500), x, y+12, 12, 500, c.p.Ink)
+	c.rightText(c.ellipsis(row[1], w*.35, 12, 400), x+w, c.opticalBaseline(y+12, 12, 400), 12, 400, c.p.Sub)
+}
+
 // Compact displays retain a fixed close/header and action footer. Scroll
 // internal metric groups instead of letting controls escape the panel.
 func (c *canvas) compactTaskDetail(r model.Rect, p model.Process, colors []string) {
@@ -50,7 +95,15 @@ func (c *canvas) compactTaskDetail(r model.Rect, p model.Process, colors []strin
 		latest = s.TaskProcessHistory[len(s.TaskProcessHistory)-1]
 	}
 	chartH := min(86., max(28., available))
-	heights := []float64{chartH, 35, 35, 35, 35, 35}
+	rows := taskDetailMetricRows(metric)
+	heights := []float64{chartH}
+	for _, k := range rows {
+		if k < 0 {
+			heights = append(heights, 28)
+		} else {
+			heights = append(heights, 35)
+		}
+	}
 	chartIndex := 0
 	if tiny {
 		heights = append([]float64{27}, heights...)
@@ -75,14 +128,24 @@ func (c *canvas) compactTaskDetail(r model.Rect, p model.Process, colors []strin
 		} else if i == chartIndex {
 			q := model.Rect{X: x, Y: yy, W: w, H: rh - 5}
 			c.rr(q.X, q.Y, q.W, q.H, 16, c.p.Soft)
-			value, known := taskValue(latest, metric)
-			c.opticalText(taskNames[metric], x+11, q.Y+14, 12, 500, c.p.Sub)
-			c.rightText(c.ellipsis(taskString(value, known, metric), w*.55, 14, 600), x+w-11, c.opticalBaseline(q.Y+14, 14, 600), 14, 600, colors[metric])
+			title, value := taskProcessHero(p, latest, metric)
+			valueWidth := w * .55
+			if metric == 1 {
+				title = c.ellipsis(title, max(10., (w-24)*.57), 12, 500)
+				valueWidth = max(10., (w-24)*.41)
+			}
+			c.opticalText(title, x+11, q.Y+14, 12, 500, c.p.Sub)
+			c.rightText(c.ellipsis(value, valueWidth, 14, 600), x+w-11, c.opticalBaseline(q.Y+14, 14, 600), 14, 600, colors[metric])
 			if q.H >= 55 {
-				c.taskPlotHistory(model.Rect{X: x + 9, Y: q.Y + 31, W: w - 18, H: q.H - 37}, metric, colors[metric], false, s.TaskProcessHistory)
+				c.taskDetailHistory(model.Rect{X: x + 9, Y: q.Y + 31, W: w - 18, H: q.H - 37}, metric, colors[metric], latest)
 			}
 		} else {
-			k := i - chartIndex - 1
+			k := rows[i-chartIndex-1]
+			if k < 0 {
+				c.taskExtraMemoryRow(taskExtraMemoryRows(p)[-k-1], x, yy, w)
+				yy += rh
+				continue
+			}
 			vals := []float64{p.CPU, float64(p.Memory), p.IO, p.Network, p.GPU}
 			known := []bool{p.CPUKnown, p.MemoryKnown, p.IOKnown, p.NetworkKnown, p.GPUKnown}
 			v := vals[k]
@@ -147,23 +210,31 @@ func (c *canvas) wideCompactTaskDetail(r model.Rect, p model.Process, colors []s
 	if len(s.TaskProcessHistory) > 0 {
 		latest = s.TaskProcessHistory[len(s.TaskProcessHistory)-1]
 	}
-	v, k := taskValue(latest, metric)
+	title, value := taskProcessHero(p, latest, metric)
 	c.rr(chart.X, chart.Y, chart.W, chart.H, 21, c.p.Soft)
-	c.opticalText(taskNames[metric], chart.X+15, chart.Y+20, 14, 500, c.p.Sub)
-	c.opticalText(c.ellipsis(taskString(v, k, metric), chart.W-30, 26, 620), chart.X+15, chart.Y+49, 26, 620, colors[metric])
+	c.opticalText(c.ellipsis(title, chart.W-30, 14, 500), chart.X+15, chart.Y+20, 14, 500, c.p.Sub)
+	c.opticalText(c.ellipsis(value, chart.W-30, 26, 620), chart.X+15, chart.Y+49, 26, 620, colors[metric])
 	if chart.H >= 85 {
-		c.taskPlotHistory(model.Rect{X: chart.X + 10, Y: chart.Y + 72, W: chart.W - 20, H: chart.H - 82}, metric, colors[metric], false, s.TaskProcessHistory)
+		c.taskDetailHistory(model.Rect{X: chart.X + 10, Y: chart.Y + 72, W: chart.W - 20, H: chart.H - 82}, metric, colors[metric], latest)
 	}
 	mx, mw := chart.Right()+20, w-chartW-20
 	rh := 35.
 	visible := max(1, int(available/rh))
-	limit := max(0, len(taskNames)-visible)
+	rows := taskDetailMetricRows(metric)
+	rowCount := len(rows)
+	limit := max(0, rowCount-visible)
 	start := min(s.TaskDetailScroll, limit)
 	c.scrolls = append(c.scrolls, ScrollRegion{Rect: r, Path: "@task-detail", Limit: limit})
 	vals := []float64{p.CPU, float64(p.Memory), p.IO, p.Network, p.GPU}
 	known := []bool{p.CPUKnown, p.MemoryKnown, p.IOKnown, p.NetworkKnown, p.GPUKnown}
 	yy := top
-	for i := start; i < len(taskNames) && yy+rh <= bottom; i++ {
+	for row := start; row < rowCount && yy+rh <= bottom; row++ {
+		i := rows[row]
+		if i < 0 {
+			c.taskExtraMemoryRow(taskExtraMemoryRows(p)[-i-1], mx, yy, mw)
+			yy += rh
+			continue
+		}
 		value := vals[i]
 		text := taskString(value, known[i], i)
 		if i == 1 && known[i] {
