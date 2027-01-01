@@ -570,6 +570,8 @@ func SaveNoteLibrary(path string, l NoteLibrary) error {
 // when navigating between notes until the native host has saved them.
 type NoteWorkspace struct {
 	Active, Ready, Loading, Dirty    bool
+	FindOpen                         bool
+	FindQuery, FindStatus            string
 	LoadProgress                     NoteLoadProgress
 	Library                          NoteLibrary
 	Current, Query, Filter, Order    string
@@ -596,6 +598,11 @@ func (w *NoteWorkspace) CurrentNote() (*LibraryNote, bool) { return w.Library.Fi
 func (w *NoteWorkspace) Select(id string) bool {
 	if w.Dirty {
 		return false
+	}
+	if id != w.Current {
+		w.FindOpen = false
+		w.FindQuery = ""
+		w.FindStatus = ""
 	}
 	if id == "" {
 		w.Current = ""

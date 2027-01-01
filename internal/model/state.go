@@ -642,6 +642,9 @@ func (s *State) Act(a string) {
 	}
 }
 func (s *State) Enter() {
+	if s.Focus == "notes-find" {
+		return
+	}
 	if s.Focus == "calc-programmer" {
 		s.ProgrammerKey("prog:key:eq")
 		return

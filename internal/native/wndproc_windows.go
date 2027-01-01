@@ -857,6 +857,26 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		held := int16(ctrl) < 0
 		shift, _, _ := pGetKey.Call(0x10)
 		extend := int16(shift) < 0
+		if h.state.NoteSpace.Active {
+			if held && wp == 'F' {
+				h.libraryAction("notes:find-open")
+				return 0
+			}
+			if h.state.NoteSpace.FindOpen {
+				if wp == 0x1b {
+					h.libraryAction("notes:find-close")
+					return 0
+				}
+				if wp == 0x72 || wp == 0x0d && h.state.Focus == "notes-find" {
+					if extend {
+						h.libraryAction("notes:find-prev")
+					} else {
+						h.libraryAction("notes:find-next")
+					}
+					return 0
+				}
+			}
+		}
 		if h.compactFilesDetail() && len(h.state.Menu.Items) == 0 {
 			switch {
 			case wp == 0x1b || wp == 0x08:
@@ -1583,6 +1603,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.redraw(hwnd)
 		return 0
 	case 0x0113:
+		if wp == noteFindTimer {
+			h.noteFindTick()
+			return 0
+		}
 		if wp == touchpadRuntimeTimer {
 			h.tickDockTouchpad()
 			return 0

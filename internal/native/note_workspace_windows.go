@@ -21,17 +21,18 @@ import (
 // A separate host for the user-created Notes library. The existing plain
 // external-file editor stays independent and never implicitly autosaves.
 type noteWorkspaceHost struct {
-	path                    string
-	mutex                   windows.Handle
-	title, titleFont, brush uintptr
-	titleMinHeight          float64
-	body                    richNoteBody
-	updating                bool
-	dpi                     uintptr
-	dark                    bool
-	ink, paper              string
-	loadProgress            chan model.NoteLoadProgress
-	loadResult              chan noteLoadResult
+	path                                                           string
+	mutex                                                          windows.Handle
+	title, titleFont, brush                                        uintptr
+	titleMinHeight                                                 float64
+	body                                                           richNoteBody
+	updating                                                       bool
+	dpi                                                            uintptr
+	dark                                                           bool
+	ink, paper                                                     string
+	loadProgress                                                   chan model.NoteLoadProgress
+	loadResult                                                     chan noteLoadResult
+	findPendingQuery, findPendingNote, findLastQuery, findLastNote string
 }
 type noteLoadResult struct {
 	library model.NoteLibrary
@@ -435,6 +436,9 @@ func (h *host) libraryAction(action string) bool {
 		return false
 	}
 	cmd := strings.TrimPrefix(action, "notes:")
+	if h.noteFindAction(cmd) {
+		return true
+	}
 	if cmd == "format-menu" || cmd == "sidebar" {
 		panel := "Notes format"
 		if cmd == "sidebar" {
@@ -637,11 +641,23 @@ func (h *host) libraryKey(m msg) bool {
 	if m.HWND != h.notes.body.hwnd && m.HWND != h.notes.title {
 		return false
 	}
+	if m.WParam == 0x72 && h.state.NoteSpace.FindOpen {
+		shift, _, _ := pGetKey.Call(0x10)
+		if int16(shift) < 0 {
+			return h.libraryAction("notes:find-prev")
+		}
+		return h.libraryAction("notes:find-next")
+	}
+	if m.WParam == 0x1b && h.state.NoteSpace.FindOpen {
+		return h.libraryAction("notes:find-close")
+	}
 	ctrl, _, _ := pGetKey.Call(0x11)
 	if int16(ctrl) >= 0 {
 		return false
 	}
 	switch m.WParam {
+	case 'F':
+		return h.libraryAction("notes:find-open")
 	case 'K':
 		h.focusNotesSearch()
 		return true

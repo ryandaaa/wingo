@@ -34,7 +34,7 @@ func noteLine(dark bool) string {
 	return "#eae8ef"
 }
 
-type NotesRects struct{ Sidebar, Workspace, Toolbar, Title, Body, Footer model.Rect }
+type NotesRects struct{ Sidebar, Workspace, Toolbar, Title, Body, Footer, FindBar model.Rect }
 
 func NoteWorkspaceLayout(w, h float64) NotesRects {
 	side := 308.
@@ -74,6 +74,25 @@ func NoteWorkspaceLayout(w, h float64) NotesRects {
 	return r
 }
 
+// The find strip is only present on request. Use the same geometry for
+// renderer and native edit HWNDs so the strip never covers live text.
+func NoteWorkspaceFindLayout(w, h float64, open bool) NotesRects {
+	r := NoteWorkspaceLayout(w, h)
+	if open {
+		if r.Body.H < 65 {
+			// A short editor replaces the formatting toolbar during Find instead
+			// of clipping the live native text or covering the footer.
+			r.FindBar = model.Rect{X: r.Title.X, Y: r.Toolbar.Y + 8, W: r.Title.W, H: 34}
+		} else {
+			r.FindBar = model.Rect{X: r.Title.X, Y: r.Toolbar.Bottom() + 6, W: r.Title.W, H: 34}
+			r.Title.Y += 44
+			r.Body.Y += 44
+			r.Body.H -= 44
+		}
+	}
+	return r
+}
+
 // Keep the normal notes surface unchanged without images. The attachment
 // strip uses part of the editor's bottom, never overlaps the native text HWND.
 func NoteImageStrip(body model.Rect) (model.Rect, model.Rect) {
@@ -97,7 +116,7 @@ func (c *canvas) noteWorkspace() {
 		c.notesLibraryWaiting(model.Rect{X: r.X + 10, Y: r.Y + 10, W: r.W - 20, H: r.H - 20})
 		return
 	}
-	lr := NoteWorkspaceLayout(r.W, r.H)
+	lr := NoteWorkspaceFindLayout(r.W, r.H, w.FindOpen)
 	offset := func(v model.Rect) model.Rect { v.X += r.X; v.Y += r.Y; return v }
 	a := offset(lr.Workspace)
 	c.rr(a.X, a.Y, a.W, a.H, 22, c.p.Paper)
@@ -144,7 +163,12 @@ func (c *canvas) noteWorkspace() {
 			}
 			return
 		}
-		c.notesToolbar(tb)
+		if !w.FindOpen || lr.FindBar.Y >= lr.Toolbar.Bottom() {
+			c.notesToolbar(tb)
+		}
+		if w.FindOpen {
+			c.noteFindStrip(offset(lr.FindBar))
+		}
 		if len(w.ImagePreviews) > 0 {
 			var strip model.Rect
 			body, strip = NoteImageStrip(body)

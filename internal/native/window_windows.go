@@ -685,6 +685,7 @@ func (h *host) redraw(hwnd uintptr) {
 	h.ensureNotifications()
 	h.ensureIndexWork()
 	h.ensureFolderFind()
+	h.ensureNoteFind()
 	h.syncMotion()
 	if h.state.IndependentDock() && h.hwnd != 0 {
 		h.renderDock()
@@ -714,7 +715,7 @@ func (h *host) paint(hwnd uintptr) {
 	}
 	if h.state.NoteSpace.Active && h.smoke == nil {
 		p := ui.NotesPalette(h.state.Dark)
-		l := ui.NoteWorkspaceLayout(float64(w)/(float64(dpi)/96), float64(ht)/(float64(dpi)/96))
+		l := ui.NoteWorkspaceFindLayout(float64(w)/(float64(dpi)/96), float64(ht)/(float64(dpi)/96), h.state.NoteSpace.FindOpen)
 		if h.state.Panel == "Notes sidebar" && l.Sidebar.W > 0 {
 			// A compact list becomes the regular sidebar after resizing.
 			// Restore the actual native editor, not its fixture fallback.

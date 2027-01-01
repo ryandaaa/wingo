@@ -129,3 +129,43 @@ func TestNotesActualLoadingDoesNotAdvertiseAnEmptyUsableLibrary(t *testing.T) {
 		}
 	}
 }
+
+func TestNoteFindStripNeverCoversNativeText(t *testing.T) {
+	e, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	for _, d := range []struct {
+		w, h  int
+		scale float64
+	}{{1100, 650, 1}, {700, 520, 1.25}, {480, 400, 1.5}, {420, 270, 1}} {
+		s := model.New(t.TempDir())
+		s.Surface = model.SurfaceWindow
+		s.Window = "Notes"
+		s.NoteSpace = NotesFixture(time.Now())
+		s.NoteSpace.FindOpen = true
+		s.NoteSpace.FindQuery = "quiet"
+		s.NoteSpace.FindStatus = "Match"
+		s.SetFocus("notes-find")
+		layout := NoteWorkspaceFindLayout(float64(d.w), float64(d.h), true)
+		if layout.FindBar.Bottom() > layout.Title.Y || layout.Body.Y < layout.Title.Bottom() {
+			t.Fatalf("find overlap %v %+v", d, layout)
+		}
+		f := e.Render(s, int(float64(d.w)*d.scale), int(float64(d.h)*d.scale), d.scale)
+		wanted := map[string]bool{"focus:notes-find": false, "notes:find-prev": false, "notes:find-next": false, "notes:find-close": false}
+		for _, hit := range f.Hits {
+			if _, ok := wanted[hit.Action]; ok {
+				if hit.Rect.Y < layout.FindBar.Y || hit.Rect.Bottom() > layout.FindBar.Bottom()+.02 || hit.Rect.X < layout.FindBar.X || hit.Rect.Right() > layout.FindBar.Right()+.02 {
+					t.Fatalf("find hit outside %v %+v", d, hit)
+				}
+				wanted[hit.Action] = true
+			}
+		}
+		for action, ok := range wanted {
+			if !ok {
+				t.Fatalf("missing %s at %v", action, d)
+			}
+		}
+	}
+}

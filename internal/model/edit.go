@@ -41,6 +41,8 @@ func (s *State) textPtr() *string {
 		return &s.Archive.ExtractParent
 	case "notes-search":
 		return &s.NoteSpace.Query
+	case "notes-find":
+		return &s.NoteSpace.FindQuery
 	case "search", "folder", "rename", "address":
 		return &s.Query
 	}
@@ -140,6 +142,9 @@ func (s *State) ReplaceText(v string) {
 	}
 	if s.Focus == "inventory" {
 		s.Inventory.Scroll = 0
+	}
+	if s.Focus == "notes-find" && changed {
+		s.NoteSpace.FindStatus = ""
 	}
 	if s.Focus == "emoji" {
 		s.Emoji.Scroll = 0

@@ -22,6 +22,11 @@ func (h *host) systemAction(a string) bool {
 	if h.libraryAction(a) {
 		return true
 	}
+	if a == "focus:notes-find" && h.state.NoteSpace.Active && h.state.NoteSpace.FindOpen {
+		h.state.SetFocus("notes-find")
+		pNoteFocus.Call(h.hwnd)
+		return true
+	}
 	if a == "focus:notes-search" && h.state.NoteSpace.Active {
 		h.state.SetFocus("notes-search")
 		pNoteFocus.Call(h.hwnd)

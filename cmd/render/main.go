@@ -861,10 +861,15 @@ func main() {
 		if *screen == "archive-wait" {
 			s.Archive.Busy = true
 		}
-	case "notes-library", "notes-compact-list", "notes-saving", "notes-save-failed", "notes-loading", "notes-checking", "notes-load-failed":
+	case "notes-library", "notes-compact-list", "notes-saving", "notes-save-failed", "notes-loading", "notes-checking", "notes-load-failed", "notes-find":
 		s.Window = "Notes"
 		s.NoteSpace = ui.NotesFixture(s.Now)
 		switch *screen {
+		case "notes-find":
+			s.NoteSpace.FindOpen = true
+			s.NoteSpace.FindQuery = "room"
+			s.NoteSpace.FindStatus = "Match"
+			s.SetFocus("notes-find")
 		case "notes-compact-list":
 			s.Panel = "Notes sidebar"
 		case "notes-saving":
