@@ -114,7 +114,8 @@ func (h *host) beginIndexScope(global bool) {
 	run := &indexJob{root: h.state.Explorer.Root, global: global, revision: h.state.IndexRevision, cancel: cancel}
 	h.indexRun = run
 	limit := 250000
-	if !h.state.Explorer.ReadOnly {
+	real := h.state.Explorer.ReadOnly
+	if !real {
 		limit = 3000
 	} // disposable sample workspace
 	ch, hwnd := h.indexResult, h.hwnd
@@ -132,10 +133,15 @@ func (h *host) beginIndexScope(global bool) {
 			if e != nil {
 				idx = model.FileIndex{Root: run.root, Err: e.Error()}
 			} else {
-				idx = model.BuildIndexFromRoot(ctx, run.root, fs, limit, func(p model.IndexProgress) {
+				var exclude func(string) bool
+				if real {
+					rules := indexExcludeFile()
+					exclude = func(path string) bool { return model.IndexExcluded(path, rules) }
+				}
+				idx = model.BuildIndexFromRootFiltered(ctx, run.root, fs, limit, func(p model.IndexProgress) {
 					run.progress.Store(&p)
 					pPostMessage.Call(hwnd, 0x803a, 0, 0)
-				})
+				}, exclude)
 				fs.Close()
 				if ctx.Err() == nil {
 					again, now, e := openLocalIndexRoot(run.root)
@@ -271,19 +277,23 @@ func (h *host) startIndexQuery() {
 	h.indexQueryRun = run
 	h.indexQueryDue = false
 	idx := h.state.Index // immutable after publish, no copy of 250k records
+	real := h.state.Explorer.ReadOnly
 	ch, hwnd := h.indexQueryResults, h.hwnd
 	go func() {
 		defer cancel()
 		maxItems := 64
-		if idx.Global() {
+		if real {
 			maxItems = 512
 		}
 		var rows []model.IndexEntry
 		var e error
 		var cp model.ContentProgress
+		var rules []string
+		if real {
+			rules = indexExcludeFile()
+		}
 		if model.IsContentSearch(key.Query) {
 			memo := map[string]bool{}
-			rules := indexExcludeFile()
 			reader := func(path string, budget int64) ([]byte, error) {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
@@ -309,16 +319,15 @@ func (h *host) startIndexQuery() {
 		} else {
 			rows, e = idx.QueryContext(ctx, key.Query, maxItems)
 		}
-		if e == nil && idx.Global() {
+		if e == nil && real {
 			memo := map[string]bool{}
-			rules := indexExcludeFile()
 			out := make([]model.IndexEntry, 0, 64)
 			for _, row := range rows {
 				if ctx.Err() != nil {
 					e = ctx.Err()
 					break
 				}
-				if idx.ContainsPath(row.Path) && !model.IndexExcluded(row.Path, rules) && verifyVolumeEntry(row.Path, memo) {
+				if idx.ContainsPath(row.Path) && !model.IndexExcluded(row.Path, rules) && (!idx.Global() || verifyVolumeEntry(row.Path, memo)) {
 					out = append(out, row)
 					if len(out) >= 64 {
 						break
@@ -368,6 +377,10 @@ func (h *host) closeIndexWorkers() {
 // This is an explicit click on an indexed name, not an automatic filesystem
 // read. Refuse stale symlink/reparse/offline replacements before opening.
 func (h *host) openIndexedPath(path string) {
+	if h.state.Explorer.ReadOnly && h.state.IsSearchPanel() && model.IndexExcluded(path, indexExcludeFile()) {
+		h.state.Status = "Path excluded from search"
+		return
+	}
 	if !model.Inside(h.state.Explorer.Root, path) {
 		if !h.state.Index.Global() || !h.state.Index.ContainsPath(path) {
 			return

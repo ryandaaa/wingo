@@ -424,6 +424,9 @@ func (h *host) systemAction(a string) bool {
 		}
 		return true
 	}
+	if a == "index:exclusions" {
+		return h.openIndexExclusions()
+	}
 	if a == "index:cancel" {
 		h.cancelIndex()
 		return true

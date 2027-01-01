@@ -177,6 +177,10 @@ func (c *canvas) start() {
 				y += 36
 			}
 		}
+		if c.s.NativeMode && c.s.Explorer.ReadOnly && !c.s.IndexLoading && y+31 <= footerTop {
+			c.button(model.Rect{X: x, Y: y, W: w, H: 28}, "index:exclusions", "Search exclusions", "sliders-horizontal", c.p.Paper)
+			y += 32
+		}
 		if c.s.FileSearchPending() && model.IsContentSearch(q) && y+60 <= footerTop {
 			p := c.s.ContentProgressCurrent()
 			c.rr(x, y, w, 57, 16, c.p.Paper)

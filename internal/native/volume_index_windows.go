@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/ryandaaa/wingo/internal/model"
 	"golang.org/x/sys/windows"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -47,22 +48,89 @@ func indexVolumeFS(root string) string {
 	}
 	return windows.UTF16ToString(fs[:])
 }
-func indexExcludeFile() []string {
+func indexExcludePath() (string, error) {
 	dir, e := os.UserConfigDir()
 	if e != nil {
-		return nil
+		return "", e
 	}
-	p := filepath.Join(dir, "WinGo", "search-exclude.txt")
-	info, e := os.Stat(p)
+	return filepath.Join(dir, "WinGo", "search-exclude.txt"), nil
+}
+
+func readIndexExclusions(path string) []string {
+	info, e := os.Lstat(path)
 	if e != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
 		return nil
 	}
-	b, e := os.ReadFile(p)
+	f, e := os.Open(path)
 	if e != nil {
+		return nil
+	}
+	defer f.Close()
+	live, e := f.Stat()
+	if e != nil || !live.Mode().IsRegular() || !os.SameFile(info, live) {
+		return nil
+	}
+	b, e := io.ReadAll(io.LimitReader(f, (64<<10)+1))
+	if e != nil || len(b) > 64<<10 {
 		return nil
 	}
 	return model.IndexExcludeRules(string(b))
 }
+
+func indexExcludeFile() []string {
+	path, e := indexExcludePath()
+	if e != nil {
+		return nil
+	}
+	return readIndexExclusions(path)
+}
+
+func createIndexExclusions(path string) error {
+	if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+		return e
+	}
+	if info, e := os.Lstat(path); e == nil {
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("Exclusion path is not a normal file")
+		}
+		return nil
+	} else if !os.IsNotExist(e) {
+		return e
+	}
+	f, e := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if e != nil {
+		return e
+	}
+	_, write := f.WriteString("# WinGo search exclusions — one path or folder name per line\r\n# Examples (remove the # to enable):\r\n# C:\\Private\r\n# node_modules\r\n# D:\r\n# Rebuild the index after changing rules.\r\n")
+	closeErr := f.Close()
+	if write != nil {
+		return write
+	}
+	return closeErr
+}
+
+func (h *host) openIndexExclusions() bool {
+	if !h.state.NativeMode || !h.state.Explorer.ReadOnly {
+		return true
+	}
+	path, e := indexExcludePath()
+	if e == nil {
+		e = createIndexExclusions(path)
+	}
+	if e == nil {
+		e = shellOpen(path, h.hwnd)
+	}
+	if e != nil {
+		h.state.Status = e.Error()
+	} else {
+		h.state.Status = "Save exclusions, then rebuild the index"
+		h.state.IndexRevision++
+		h.state.Panel = ""
+		h.state.Focus = ""
+	}
+	return true
+}
+
 func readNTFSVolume(ctx context.Context, root string, limit int, rules []string, progress func(model.IndexProgress)) (model.FileIndex, model.VolumeIndexStat, error) {
 	stat := model.VolumeIndexStat{Root: root, Backend: "NTFS MFT"}
 	volume := filepath.VolumeName(root)

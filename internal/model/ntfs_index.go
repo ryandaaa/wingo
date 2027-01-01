@@ -70,6 +70,7 @@ func IndexEntryFor(path, name string, dir bool) IndexEntry {
 	return IndexEntry{Path: path, Name: name, Directory: dir, lowerName: strings.ToLower(name), lowerPath: strings.ToLower(filepath.ToSlash(path))}
 }
 func IndexExcludeRules(text string) []string {
+	text = strings.TrimPrefix(text, "\uFEFF")
 	var out []string
 	for _, line := range strings.Split(text, "\n") {
 		v := strings.ToLower(strings.TrimSpace(line))
