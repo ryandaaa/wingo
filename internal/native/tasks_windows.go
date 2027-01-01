@@ -1,0 +1,354 @@
+//go:build windows
+
+package native
+
+import (
+	"fmt"
+	"github.com/ryandaaa/wingo/internal/model"
+	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+	"unsafe"
+)
+
+var pGetSystemTimes = kernel32.NewProc("GetSystemTimes")
+var pGlobalMemory = kernel32.NewProc("GlobalMemoryStatusEx")
+var pTaskIO = kernel32.NewProc("GetProcessIoCounters")
+var pTaskCritical = kernel32.NewProc("IsProcessCritical")
+
+type taskIOCounters struct{ ReadOps, WriteOps, OtherOps, ReadBytes, WriteBytes, OtherBytes uint64 }
+
+var taskVisiblePIDs map[uint32]bool
+var taskEnumCallback = syscall.NewCallback(func(hwnd, lparam uintptr) uintptr {
+	v, _, _ := pVisible.Call(hwnd)
+	n, _, _ := pGetWindowTextLen.Call(hwnd)
+	if v != 0 && n > 0 {
+		var pid uint32
+		pWindowPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+		taskVisiblePIDs[pid] = true
+	}
+	return 1
+})
+var pProcessMemory = kernel32.NewProc("K32GetProcessMemoryInfo")
+
+type memoryStatus struct {
+	Size, Load                                                                            uint32
+	TotalPhys, AvailPhys, TotalPage, AvailPage, TotalVirtual, AvailVirtual, AvailExtended uint64
+}
+type processMemory struct {
+	Size, Faults                                                                                                     uint32
+	PeakWorkingSet, WorkingSet, QuotaPeakPaged, QuotaPaged, QuotaPeakNonPaged, QuotaNonPaged, Pagefile, PeakPagefile uintptr
+}
+
+func ticks(f windows.Filetime) uint64 { return uint64(f.HighDateTime)<<32 | uint64(f.LowDateTime) }
+func processSnapshot() model.ProcessSnapshot {
+	out := model.ProcessSnapshot{Time: time.Now()}
+	taskVisiblePIDs = map[uint32]bool{}
+	pEnumWindows.Call(taskEnumCallback, 0)
+	defer func() { taskVisiblePIDs = nil }()
+	var idle, kernel, user windows.Filetime
+	if r, _, _ := pGetSystemTimes.Call(uintptr(unsafe.Pointer(&idle)), uintptr(unsafe.Pointer(&kernel)), uintptr(unsafe.Pointer(&user))); r != 0 {
+		out.TotalTicks = ticks(kernel) + ticks(user)
+		out.IdleTicks = ticks(idle)
+	}
+	mem := memoryStatus{Size: uint32(unsafe.Sizeof(memoryStatus{}))}
+	if r, _, _ := pGlobalMemory.Call(uintptr(unsafe.Pointer(&mem))); r != 0 {
+		out.MemoryTotal = mem.TotalPhys
+		out.MemoryAvailable = mem.AvailPhys
+	}
+	snap, err := windows.CreateToolhelp32Snapshot(2, 0)
+	if err != nil {
+		out.Error = err.Error()
+		return out
+	}
+	defer windows.CloseHandle(snap)
+	ent := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	if err = windows.Process32First(snap, &ent); err != nil {
+		out.Error = err.Error()
+		return out
+	}
+	for i := 0; i < 8192; i++ {
+		p := model.Process{Name: windows.UTF16ToString(ent.ExeFile[:]), PID: ent.ProcessID, ParentPID: ent.ParentProcessID, Threads: ent.Threads, App: taskVisiblePIDs[ent.ProcessID]}
+		if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|0x0010, false, p.PID); err == nil {
+			var create, exit, k, u windows.Filetime
+			if windows.GetProcessTimes(h, &create, &exit, &k, &u) == nil {
+				p.Created = ticks(create)
+				p.CPUTicks = ticks(k) + ticks(u)
+			}
+			pm := processMemory{Size: uint32(unsafe.Sizeof(processMemory{}))}
+			if pProcessMemory.Find() == nil {
+				if r, _, _ := pProcessMemory.Call(uintptr(h), uintptr(unsafe.Pointer(&pm)), unsafe.Sizeof(pm)); r != 0 {
+					p.MemoryKnown = true
+					p.Memory = uint64(pm.WorkingSet)
+				}
+			}
+			readTaskIO(h, &p)
+			windows.CloseHandle(h)
+		} else if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, p.PID); err == nil {
+			var create, exit, k, u windows.Filetime
+			if windows.GetProcessTimes(h, &create, &exit, &k, &u) == nil {
+				p.Created = ticks(create)
+				p.CPUTicks = ticks(k) + ticks(u)
+			}
+			readTaskIO(h, &p)
+			windows.CloseHandle(h)
+		}
+		out.Processes = append(out.Processes, p)
+		if err := windows.Process32Next(snap, &ent); err != nil {
+			break
+		}
+	}
+	return out
+}
+func (h *host) requestTasks() {
+	if h.tasksBusy || h.state.TaskPaused || h.state.TaskTab == "Startup apps" && h.state.TaskBootView {
+		return
+	}
+	h.tasksBusy = true
+	if h.tasksResult == nil {
+		h.tasksResult = make(chan model.ProcessSnapshot, 1)
+	}
+	ch, hwnd := h.tasksResult, h.hwnd
+	startup := h.state.TaskTab == "Startup apps"
+	go func() {
+		s := processSnapshot()
+		h.taskPDH.sample(&s)
+		if startup {
+			s.Startup = readStartupEntries()
+		}
+		ch <- s
+		pPostMessage.Call(hwnd, 0x8017, 0, 0)
+	}()
+}
+func (h *host) applyTasks() {
+	select {
+	case s := <-h.tasksResult:
+		h.tasksBusy = false
+		if h.state.TaskPaused {
+			return
+		}
+		if s.Startup == nil {
+			s.Startup = h.state.Tasks.Startup
+		}
+		h.state.Tasks = model.CompareProcesses(h.state.Tasks, s)
+		h.state.TaskHistory = append(h.state.TaskHistory, h.state.Tasks.Sample())
+		if h.state.TaskSelected != 0 {
+			for _, p := range h.state.Tasks.Processes {
+				if p.PID == h.state.TaskSelected && p.Created == h.state.TaskSelectedCreated {
+					h.state.TaskProcessHistory = append(h.state.TaskProcessHistory, processTaskSample(p, h.state.Tasks.MemoryTotal))
+					if len(h.state.TaskProcessHistory) > 60 {
+						h.state.TaskProcessHistory = h.state.TaskProcessHistory[len(h.state.TaskProcessHistory)-60:]
+					}
+					break
+				}
+			}
+		}
+
+		if len(h.state.TaskHistory) > 60 {
+			h.state.TaskHistory = h.state.TaskHistory[len(h.state.TaskHistory)-60:]
+		}
+
+	default:
+	}
+}
+
+func readTaskIO(h windows.Handle, p *model.Process) {
+	var io taskIOCounters
+	if r, _, _ := pTaskIO.Call(uintptr(h), uintptr(unsafe.Pointer(&io))); r != 0 {
+		p.IOBytes = io.ReadBytes + io.WriteBytes
+		p.IOCounterKnown = true
+	}
+}
+func readStartupEntries() []model.StartupEntry {
+	out := []model.StartupEntry{}
+	for _, k := range []struct {
+		root  registry.Key
+		label string
+	}{{registry.CURRENT_USER, "Current user"}, {registry.LOCAL_MACHINE, "All users"}} {
+		for _, path := range []string{`Software\Microsoft\Windows\CurrentVersion\Run`, `Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run`} {
+			key, e := registry.OpenKey(k.root, path, registry.QUERY_VALUE)
+			if e != nil {
+				continue
+			}
+			names, _ := key.ReadValueNames(256)
+			for _, n := range names {
+				if v, _, e := key.GetStringValue(n); e == nil {
+					out = append(out, model.StartupEntry{Name: n, Source: k.label + " Run", Command: v})
+				}
+			}
+			key.Close()
+		}
+	}
+	for _, env := range []string{"APPDATA", "ProgramData"} {
+		base := os.Getenv(env)
+		if base == "" {
+			continue
+		}
+		folder := filepath.Join(base, "Microsoft", "Windows", "Start Menu", "Programs", "Startup")
+		entries, _ := os.ReadDir(folder)
+		for i, v := range entries {
+			if i >= 256 {
+				break
+			}
+			if !v.IsDir() && v.Name() != "desktop.ini" {
+				out = append(out, model.StartupEntry{Name: v.Name(), Command: filepath.Join(folder, v.Name()), Source: "Startup folder"})
+			}
+		}
+	}
+	return out
+}
+func (h *host) taskAction(a string) bool {
+	s := h.state
+	if s.TaskTreeAction(a) {
+		return true
+	}
+	switch a {
+	case "task:boot-history":
+		s.TaskBootView = true
+		s.TaskScroll = 0
+		s.TaskQuery = ""
+		if !s.TaskBoot.Loading && len(s.TaskBoot.Samples) == 0 && len(s.TaskBoot.Impacts) == 0 {
+			h.requestBootHistory()
+		}
+	case "task:boot-back":
+		s.TaskBootView = false
+		h.requestTasks()
+		s.TaskScroll = 0
+		s.TaskQuery = ""
+	case "task:boot-refresh":
+		h.requestBootHistory()
+	case "task:boot-cancel":
+		if h.taskBootCancel != nil {
+			s.TaskBoot.CancelRequested = true
+			h.taskBootCancel()
+		}
+
+	case "task:theme":
+		s.Dark = !s.Dark
+		h.savePreferences("theme")
+	case "task:pause":
+		s.TaskPaused = !s.TaskPaused
+		if !s.TaskPaused {
+			h.requestTasks()
+		}
+	case "task:focus":
+		s.TaskCompare = false
+	case "task:compare":
+		s.TaskCompare = true
+	case "task:apps":
+		s.TaskAppsCollapsed = !s.TaskAppsCollapsed
+		s.TaskScroll = 0
+	case "task:background":
+		s.TaskBackgroundCollapsed = !s.TaskBackgroundCollapsed
+		s.TaskScroll = 0
+	case "task:close-detail":
+		s.TaskSelected = 0
+		s.TaskSelectedCreated = 0
+		s.TaskDetailScroll = 0
+	case "task:startup-settings":
+		if e := shellOpen("ms-settings:startupapps", h.hwnd); e != nil {
+			s.Status = e.Error()
+		}
+	case "task:end":
+		for _, p := range s.Tasks.Processes {
+			if p.PID == s.TaskSelected && p.Created == s.TaskSelectedCreated {
+				if !p.App || p.Created == 0 || p.PID == uint32(os.Getpid()) || strings.EqualFold(p.Name, "explorer.exe") {
+					s.Status = "Only a verified user application can be ended"
+					return true
+				}
+				title, _ := windows.UTF16PtrFromString("End task")
+				prompt, _ := windows.UTF16PtrFromString("End " + p.Name + "? Unsaved changes may be lost.")
+				if v, _, _ := pNoteMessage.Call(h.hwnd, uintptr(unsafe.Pointer(prompt)), uintptr(unsafe.Pointer(title)), 0x34|0x100); v != 6 {
+					return true
+				}
+				ph, e := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE, false, p.PID)
+				if e != nil {
+					s.Status = e.Error()
+					return true
+				}
+				defer windows.CloseHandle(ph)
+				var create, ex, k, u windows.Filetime
+				if windows.GetProcessTimes(ph, &create, &ex, &k, &u) != nil || ticks(create) != p.Created {
+					s.Status = "Process identity changed"
+					return true
+				}
+				var critical uint32
+				if pTaskCritical.Find() != nil {
+					s.Status = "Unable to verify critical process"
+					return true
+				}
+				if ok, _, _ := pTaskCritical.Call(uintptr(ph), uintptr(unsafe.Pointer(&critical))); ok == 0 || critical != 0 {
+					s.Status = "Protected or critical process"
+					return true
+				}
+				var token windows.Token
+				if windows.OpenProcessToken(ph, windows.TOKEN_QUERY, &token) != nil {
+					s.Status = "Unable to verify process owner"
+					return true
+				}
+				defer token.Close()
+				owner, e1 := token.GetTokenUser()
+				self, e2 := windows.GetCurrentProcessToken().GetTokenUser()
+				if e1 != nil || e2 != nil || !owner.User.Sid.Equals(self.User.Sid) {
+					s.Status = "Process belongs to another user"
+					return true
+				}
+				if e = windows.TerminateProcess(ph, 1); e != nil {
+					s.Status = e.Error()
+				} else {
+					s.Status = "Ended " + p.Name
+					s.TaskSelected = 0
+					h.requestTasks()
+				}
+				return true
+			}
+		}
+	default:
+		if v, ok := strings.CutPrefix(a, "task:tab:"); ok {
+			s.TaskTab = v
+			s.TaskScroll = 0
+			s.TaskSelected = 0
+			if v == "Startup apps" {
+				h.requestTasks()
+			}
+			return true
+		}
+		if v, ok := strings.CutPrefix(a, "task:metric:"); ok {
+			s.TaskMetric = v
+			return true
+		}
+		if v, ok := strings.CutPrefix(a, "task:select:"); ok {
+			pid, e := strconv.ParseUint(v, 10, 32)
+			if e == nil {
+				for _, p := range s.Tasks.Processes {
+					if p.PID == uint32(pid) {
+						s.TaskSelected = p.PID
+						s.TaskSelectedCreated = p.Created
+						s.TaskDetailScroll = 0
+						s.TaskProcessHistory = []model.TaskSample{processTaskSample(p, s.Tasks.MemoryTotal)}
+						break
+					}
+				}
+			}
+			return true
+		}
+		return false
+	}
+	return true
+}
+
+var _ = fmt.Sprint
+
+func processTaskSample(p model.Process, total uint64) model.TaskSample {
+	v := model.TaskSample{CPU: p.CPU, CPUKnown: p.CPUKnown, IO: p.IO, IOKnown: p.IOKnown, Network: p.Network, NetworkKnown: p.NetworkKnown, GPU: p.GPU, GPUKnown: p.GPUKnown}
+	if total > 0 && p.MemoryKnown {
+		v.Memory = 100 * float64(p.Memory) / float64(total)
+		v.MemoryKnown = true
+	}
+	return v
+}

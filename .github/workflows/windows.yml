@@ -1,0 +1,20 @@
+name: Windows native preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  native:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: ./scripts/check.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: WinGo-Windows
+          path: dist/

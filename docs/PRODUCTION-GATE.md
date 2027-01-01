@@ -1,0 +1,31 @@
+# WinGo: daily-driver to production
+1 January 2027. WinGo is a personal experimental desktop, not a production distribution. No permanent shell setting has been applied here.
+
+## Freeze
+CP88 closes the visual iteration: keep the native Windows caption/frame, familiar control interactions, numbered/expanded Files rail, calm lower-case first-party branding. Change UI only for a reported defect or essential missing behavior. Exclude the deferred non-core utilities in PARITY-IN-PLAIN-LANGUAGE.md; existing utilities still receive bug fixes.
+
+## Core WinRust parity audit
+- **Verified in an earlier physical Windows session:** temporary Brutal startup after guarded AutoRestartShell fix, top bar above maximized Chromium, Dwindle, prior dock auto-hide, screenshot UI, partial Alt+Tab. Current CP87/88 changes need physical retest. Cloud render or cross-build is not Windows interaction proof.
+- **Priority 1, physical shell behavior:** save/close/reopen/drag, focus and app switching under rapid input, minimize/restore, full-screen, notification consent, Wi-Fi/Bluetooth/audio and sleep/wake. Confirm original work area and exact registry value restored after normal exit and failure. Include same-session identity and no unrelated window/process actions.
+- **Priority 2, missing shell behavior:** authentic third-party tray registration, clickable icons, stale owner validation; virtual desktop overview/navigation and physical precision-touchpad gestures. CP89 adds validated read-only Windows ordering, empty desktop IDs and names, plus bare Win+Tab overview, with observed-window fallback; native creation/switching and physical behavior are not fully proven. The dormant tray adapter requires independent sender authentication rather than trusting WM_COPYDATA caller fields, and a verified host-exit barrier before restoring Explorer. Do not pass fake taskbar state, intercept unrelated input, or claim simulated gestures work. Global touchpad takeover may need a separately authorized guarded setting lease; not enabled in the preview.
+- **Priority 3:** native system startup/UWP activation (CP89 adds AppsFolder and checked ActivationManager calls; physical activation pending), jump list automatic/pinned destinations, multi-display Brutal coordination. Existing CustomDestinations reading remains bounded; don't invent recent history. Full shell must preserve user permissions/UAC and normal token.
+- **Out of scope:** broad WinRust widget/mods/fences/debloat and separate popular open-source utilities. Maintain accepted personal workflows, not a numerical parity claim.
+
+## Use the supported shell mechanism where eligible
+Windows IoT Enterprise LTSC supports Microsoft Shell Launcher. Prefer a per-user shell registration through its documented configuration provider rather than directly overriding the machine-wide Winlogon Shell value. Microsoft documents the Windows 11/IoT edition support, SID-based custom shells, and exit-action handling:
+- https://learn.microsoft.com/windows/configuration/shell-launcher/
+- https://learn.microsoft.com/windows/configuration/shell-launcher/wesl-usersettingsetcustomshell
+- https://learn.microsoft.com/windows/configuration/shell-launcher/wesl-usersettingremovecustomshell
+- https://learn.microsoft.com/windows/configuration/shell-launcher/configure-wmi
+
+The laptop's actual feature state must be checked. Do not enable an optional feature, alter the default shell, disable UAC, edit Winlogon, install services, or change another account during Preview. The read-only check script only reports readiness and never invokes SetEnabled/SetCustomShell.
+
+## Production gate (in order)
+1. Daily-driver Preview on the physical machine; collect crash/freeze times, missing interactions, and benchmark. Test Return to Windows, emergency Task Manager and hotkey, native work area restored, no pending AutoRestartShell backup. Existing Preview is a *temporary* shell with exact restoration, not a production logon shell. Keep emergency paths.
+2. Develop a distinct **normal-user production supervisor** that does not require a stock Explorer instance at login and never kills Explorer automatically on an unverified session. Start independent guardian and desktop/top bar, bounded startup time, exact ready events, no infinite restart loop. Authenticate children/stop/recovery, verify work-area restoration. No global UIPI changes. Packaged apps, UWP, regular win32 launch, dialogs and user token need native verification.
+3. Implement a per-user Shell Launcher registration only if supported and only as explicit installer opt-in. First run on a disposable VM or test account. Preserve the ordinary Explorer default and every other existing registration; refuse if policy/previous configuration cannot be precisely validated and restored. Durable protected snapshot and a recovery route outside WinGo must exist before registration. Never set the default system shell to WinGo. A restart while the WinGo registration still exists would just relaunch WinGo.
+4. Normal 'Return to Windows on next restart' changes only the exact registered custom-shell setting back to its prior state, verifies it, then lets the user restart/sign out. No forced reboot before confirmation. Failures still retain emergency recovery across crash/power loss and a normal administrator/test account. The crash path may restore Explorer in-session if proven, but a user must not be stranded waiting for a reboot.
+5. Native tests: cold start/logon, failed binary, guardian failure, crash before ready/after ready, forced termination, repeated crashes, policy conflict, sleep/wake, UHD/125/150%, UAC, multimonitor, restore + signed out/in, and default-account Explorer unaffected. No production label until pass.
+
+## Performance baseline
+On same physical laptop, AC/power plan, scaling/display, wallpaper and foreground apps held constant. Run after 30–60s settling, sample 60–120s once/sec, repeat three times. Compare stock Explorer only vs guarded WinGo; Overlay separately. Report process counts, private memory, working-set memory, mean/P95 CPU normalized to logical CPUs, shell companions separately; DWM is shared OS compositor. Re-run under identical Start/Alt+Tab/Files/Notes workload. Cloud renderer timings are useful regressions, not laptop FPS or system usage. Never assume a faster app merely from lower RSS/working set.

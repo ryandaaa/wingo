@@ -1,0 +1,31 @@
+package model
+
+import (
+	"math"
+	"testing"
+	"time"
+)
+
+func TestProcessDeltas(t *testing.T) {
+	a := ProcessSnapshot{TotalTicks: 1000, IdleTicks: 600, Processes: []Process{{PID: 1, Created: 9, CPUTicks: 100}, {PID: 2, Created: 10, CPUTicks: 50}}}
+	b := ProcessSnapshot{TotalTicks: 1200, IdleTicks: 700, Processes: []Process{{PID: 1, Created: 9, CPUTicks: 140}, {PID: 2, Created: 11, CPUTicks: 90}}}
+	c := CompareProcesses(a, b)
+	if !c.CPUKnown || math.Abs(c.CPU-50) > 0.01 || !c.Processes[0].CPUKnown || math.Abs(c.Processes[0].CPU-20) > 0.01 || c.Processes[1].CPUKnown {
+		t.Fatal(c)
+	}
+}
+
+func TestTaskIOAndIdentity(t *testing.T) {
+	now := time.Now()
+	a := ProcessSnapshot{Time: now, TotalTicks: 100, Processes: []Process{{PID: 42, Created: 9, CPUTicks: 10, IOBytes: 1000, IOCounterKnown: true}}}
+	b := ProcessSnapshot{Time: now.Add(2 * time.Second), TotalTicks: 200, Processes: []Process{{PID: 42, Created: 9, CPUTicks: 40, IOBytes: 3000, IOCounterKnown: true}}}
+	result := CompareProcesses(a, b)
+	if !result.IOKnown || result.IO != 1000 || !result.Processes[0].IOKnown {
+		t.Fatal(result)
+	}
+	b.Processes[0].Created = 10
+	result = CompareProcesses(a, b)
+	if result.IOKnown || result.Processes[0].IOKnown {
+		t.Fatal("reused pid attributed I/O")
+	}
+}
