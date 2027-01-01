@@ -73,13 +73,11 @@ func (s touchpadRegistryStore) Backup() (model.TouchpadThreeSettings, bool, erro
 		return model.TouchpadThreeSettings{}, false, e
 	}
 	defer k.Close()
-	b, typ, e := k.GetBinaryValue(touchpadRecoveryValue)
-	if errors.Is(e, registry.ErrNotExist) {
-		return model.TouchpadThreeSettings{}, false, nil
+	b, pending, e := readFixedRecoveryRecord(k, touchpadRecoveryValue, model.TouchpadThreeBackupSize)
+	if e != nil || !pending {
+		return model.TouchpadThreeSettings{}, pending, e
 	}
-	if e != nil || typ != registry.BINARY {
-		return model.TouchpadThreeSettings{}, true, errors.New("invalid pending touchpad recovery record")
-	}
+
 	v, e := model.DecodeTouchpadThreeBackup(b)
 	return v, true, e
 }
@@ -89,7 +87,7 @@ func (s touchpadRegistryStore) SaveBackup(v model.TouchpadThreeSettings) error {
 		return e
 	}
 	defer k.Close()
-	if _, _, e = k.GetBinaryValue(touchpadRecoveryValue); !errors.Is(e, registry.ErrNotExist) {
+	if _, _, e = k.GetValue(touchpadRecoveryValue, nil); !errors.Is(e, registry.ErrNotExist) {
 		return errors.New("pending touchpad recovery record exists")
 	}
 	if e = k.SetBinaryValue(touchpadRecoveryValue, model.EncodeTouchpadThreeBackup(v)); e != nil {

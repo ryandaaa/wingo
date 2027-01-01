@@ -13,6 +13,8 @@ type ShellRestartValue struct {
 	DWORD   uint32
 }
 
+const ShellRestartBackupSize = 12
+
 var ShellRestartDisabled = ShellRestartValue{Present: true}
 
 type ShellRestartStore interface {
@@ -25,7 +27,7 @@ type ShellRestartStore interface {
 }
 
 func EncodeShellRestartBackup(v ShellRestartValue) []byte {
-	b := make([]byte, 12)
+	b := make([]byte, ShellRestartBackupSize)
 	copy(b, "WGBR001")
 	if v.Present {
 		b[7] = 1
@@ -34,7 +36,7 @@ func EncodeShellRestartBackup(v ShellRestartValue) []byte {
 	return b
 }
 func DecodeShellRestartBackup(b []byte) (ShellRestartValue, error) {
-	if len(b) != 12 || string(b[:7]) != "WGBR001" || b[7] > 1 || (b[7] == 0 && binary.LittleEndian.Uint32(b[8:]) != 0) {
+	if len(b) != ShellRestartBackupSize || string(b[:7]) != "WGBR001" || b[7] > 1 || (b[7] == 0 && binary.LittleEndian.Uint32(b[8:]) != 0) {
 		return ShellRestartValue{}, errors.New("Invalid WinGo recovery backup; no setting changed")
 	}
 	return ShellRestartValue{b[7] == 1, binary.LittleEndian.Uint32(b[8:])}, nil

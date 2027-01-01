@@ -83,13 +83,11 @@ func (s restartRegistryStore) ReadBackup() (model.ShellRestartValue, bool, error
 		return model.ShellRestartValue{}, false, e
 	}
 	defer k.Close()
-	b, _, e := k.GetBinaryValue(shellRecoveryName)
-	if errors.Is(e, registry.ErrNotExist) {
-		return model.ShellRestartValue{}, false, nil
+	b, pending, e := readFixedRecoveryRecord(k, shellRecoveryName, model.ShellRestartBackupSize)
+	if e != nil || !pending {
+		return model.ShellRestartValue{}, pending, e
 	}
-	if e != nil {
-		return model.ShellRestartValue{}, false, e
-	}
+
 	v, e := model.DecodeShellRestartBackup(b)
 	return v, true, e
 }
@@ -101,7 +99,7 @@ func (s restartRegistryStore) SaveBackup(v model.ShellRestartValue) error {
 	defer k.Close()
 	// Never overwrite a previous restore point. The global mutex serializes
 	// WinGo processes; this recheck also guards against independently added data.
-	if _, _, e := k.GetBinaryValue(shellRecoveryName); !errors.Is(e, registry.ErrNotExist) {
+	if _, _, e := k.GetValue(shellRecoveryName, nil); !errors.Is(e, registry.ErrNotExist) {
 		return errors.New("WinGo recovery backup already exists; restore first")
 	}
 	if e = k.SetBinaryValue(shellRecoveryName, model.EncodeShellRestartBackup(v)); e != nil {

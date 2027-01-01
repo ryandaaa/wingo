@@ -14,6 +14,8 @@ type TouchpadDWORD struct {
 }
 type TouchpadThreeSettings [5]TouchpadDWORD
 
+const TouchpadThreeBackupSize = 33
+
 func ThreeGestureDisabledSettings() TouchpadThreeSettings {
 	return TouchpadThreeSettings{{true, 0xffff}, {true, 0}, {true, 0}, {true, 0}, {true, 0}}
 }
@@ -42,7 +44,7 @@ func ReadTouchpadThreeSettings(s TouchpadThreeStore) (TouchpadThreeSettings, err
 	return v, nil
 }
 func EncodeTouchpadThreeBackup(v TouchpadThreeSettings) []byte {
-	b := make([]byte, 8+5*5)
+	b := make([]byte, TouchpadThreeBackupSize)
 	copy(b, "WGTP3-01")
 	for i, x := range v {
 		p := 8 + 5*i
@@ -58,7 +60,7 @@ func DecodeTouchpadThreeBackup(b []byte) (TouchpadThreeSettings, error) {
 	bad := func() (TouchpadThreeSettings, error) {
 		return TouchpadThreeSettings{}, errors.New("invalid three-finger recovery record")
 	}
-	if len(b) != 33 || string(b[:8]) != "WGTP3-01" {
+	if len(b) != TouchpadThreeBackupSize || string(b[:8]) != "WGTP3-01" {
 		return bad()
 	}
 	for i := range v {

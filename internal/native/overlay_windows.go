@@ -105,6 +105,11 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 	if err != nil {
 		return err
 	}
+	if brutal {
+		if e := verifyNoPendingBrutalRecovery(); e != nil {
+			return e
+		}
+	}
 	if brutal && !askBrutalConsent(registryGuarded) {
 		return nil
 	}
@@ -362,6 +367,10 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 		return errors.New("Temporary shell readiness timed out; Windows will be restored")
 	}
 	if e = waitForReady(watchReady, 8*time.Second); e != nil {
+		return e
+	}
+	// Check again after surface/watchdog preflight, before any new lease or Explorer transition.
+	if e = verifyNoPendingBrutalRecovery(); e != nil {
 		return e
 	}
 	// Opt-in WinRust-style temporary setting lease. The normal guardian
