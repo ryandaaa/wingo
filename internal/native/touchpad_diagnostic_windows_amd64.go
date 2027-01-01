@@ -28,6 +28,16 @@ type touchpadRawRegistration struct {
 // exit. It does not change settings, stop Explorer, record coordinates, capture
 // keyboards/mice, or start any shell action. Windows' own gestures remain active.
 func RunTouchpadDiagnostic(seconds int) error {
+	return runTouchpadDiagnostic(seconds, false)
+}
+
+// RunTouchpadPreflight is an explicitly launched, read-only prerequisite. It
+// fails unless all four three-finger directions are verified on one device.
+func RunTouchpadPreflight(seconds int) error {
+	return runTouchpadDiagnostic(seconds, true)
+}
+
+func runTouchpadDiagnostic(seconds int, strict bool) error {
 	if seconds < 5 || seconds > 30 {
 		return errors.New("diagnostic duration must be 5–30 seconds")
 	}
@@ -48,6 +58,7 @@ func RunTouchpadDiagnostic(seconds int) error {
 	defer session.close()
 	var received, accepted, rejected uint64
 	var verified bool
+	var evidence touchpadEvidence
 	var counts [11]uint64
 	record := func(a []model.TouchpadGesture) {
 		for _, v := range a {
@@ -69,13 +80,18 @@ func RunTouchpadDiagnostic(seconds int) error {
 				accepted++
 			}
 			verified = verified || session.layout.Device != 0
+			evidence.observe(session.layout.Device, acts, e == nil)
 			record(acts)
 		case 0x00fe: // WM_INPUT_DEVICE_CHANGE
 			if wp == 2 {
-				record([]model.TouchpadGesture{session.deviceRemoved(uint64(lp))})
+				a := session.deviceRemoved(uint64(lp))
+				evidence.observe(session.layout.Device, []model.TouchpadGesture{a}, true)
+				record([]model.TouchpadGesture{a})
 			}
 		case 0x0113:
-			record([]model.TouchpadGesture{session.expire(time.Now())})
+			a := session.expire(time.Now())
+			evidence.observe(session.layout.Device, []model.TouchpadGesture{a}, true)
+			record([]model.TouchpadGesture{a})
 			if !time.Now().Before(deadline) {
 				pDestroyWindow.Call(hwnd)
 			}
@@ -136,6 +152,10 @@ func RunTouchpadDiagnostic(seconds int) error {
 	fmt.Printf("\nVerified precision descriptor: %v\nRaw messages: %d, accepted: %d, rejected: %d\n", verified, received, accepted, rejected)
 	fmt.Printf("3-finger app previous/next: %d/%d; steps previous/next: %d/%d; commit/cancel: %d/%d\n", counts[model.GestureSwitchPrevious], counts[model.GestureSwitchNext], counts[model.GestureSwitchStepPrevious], counts[model.GestureSwitchStepNext], counts[model.GestureSwitchCommit], counts[model.GestureSwitchCancel])
 	fmt.Printf("3-finger overview/desktop: %d/%d; 4-finger desktop previous/next: %d/%d\n", counts[model.GestureWorkspaceOverview], counts[model.GestureShowDesktop], counts[model.GestureWorkspacePrevious], counts[model.GestureWorkspaceNext])
+	fmt.Printf("Three-finger preflight evidence: %v\n", evidence.ready())
 	fmt.Println("These counts are read-only recognition, not actual shell actions. A zero count does not prove missing hardware support.")
+	if strict && !evidence.ready() {
+		return errors.New("all four three-finger directions were not verified; leave Windows gestures unchanged")
+	}
 	return nil
 }
