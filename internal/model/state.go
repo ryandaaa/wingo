@@ -66,6 +66,7 @@ type State struct {
 	FilesSidebarScroll, FilesDetailScroll                                                                     int
 	FolderPins, SessionFolderPins                                                                             []string
 	DesktopPositions                                                                                          map[string]DesktopCell
+	DesktopLayoutSaved, DesktopLayoutPrevious                                                                 bool
 	DesktopFiles                                                                                              []DesktopFile
 	DesktopSelected                                                                                           string
 	DesktopSelection                                                                                          []string

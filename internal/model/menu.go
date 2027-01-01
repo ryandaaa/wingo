@@ -43,6 +43,19 @@ func (s *State) Context(action string, x, y float64) {
 			toggle = "Show desktop icons"
 		}
 		items = []MenuItem{{"Open Desktop folder", "folder-open", "desktop:open-folder"}, {"Refresh", "refresh-cw", "desktop:refresh"}, {toggle, "monitor", "desktop:toggle-icons"}, {"Personalize", "shapes", "app:Studio"}, {"Display settings", "sliders-horizontal", "system-settings:display"}}
+		if !s.DesktopIconsHidden && s.NativeMode {
+			label := "Save icon layout"
+			if s.DesktopLayoutSaved {
+				label = "Replace saved icon layout"
+			}
+			items = append(items, MenuItem{label, "save", "desktop:save-layout"})
+		}
+		if s.DesktopLayoutSaved && s.NativeMode {
+			items = append(items, MenuItem{"Restore saved icon layout", "arrow-left", "desktop:restore-layout"})
+		}
+		if s.DesktopLayoutPrevious && s.NativeMode {
+			items = append(items, MenuItem{"Restore previous icon layout", "arrow-right", "desktop:restore-previous-layout"})
+		}
 		if len(s.DesktopPositions) > 0 {
 			items = append(items, MenuItem{"Reset icon positions", "arrow-left", "desktop:reset"})
 		}

@@ -260,6 +260,8 @@ type host struct {
 	drag                                                 dragState
 	fileExportActive                                     bool
 	prefStamp                                            preferenceStamp
+	desktopCheckpointStamp                               preferenceStamp
+	desktopCheckpointKnown                               bool
 	layer                                                layeredPresenter
 	layerError                                           error
 	liveThumbClass                                       bool

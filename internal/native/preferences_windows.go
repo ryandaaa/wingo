@@ -3,6 +3,7 @@
 package native
 
 import (
+	"errors"
 	"github.com/ryandaaa/wingo/internal/model"
 	"golang.org/x/sys/windows"
 	"os"
@@ -24,6 +25,9 @@ func preferenceFileStamp(path string) (preferenceStamp, bool) {
 func (h *host) watchPreferences() {
 	if h.configPath == "" || h.sidebarDrag.Active || h.drag.Action != "" {
 		return
+	}
+	if h.state.DesktopLayer() {
+		h.watchDesktopCheckpoint()
 	}
 	stamp, ok := preferenceFileStamp(h.configPath)
 	if !ok || stamp == h.prefStamp {
@@ -51,29 +55,35 @@ func (h *host) watchPreferences() {
 		h.redraw(h.hwnd)
 	}
 }
+func lockPreferences() (func(), error) {
+	name, _ := windows.UTF16PtrFromString("Local\\WinGoBloomPreferences")
+	mutex, e := windows.CreateMutex(nil, false, name)
+	if mutex == 0 {
+		return nil, errors.New("Could not open preferences lock")
+	}
+	if e != nil && e != windows.ERROR_ALREADY_EXISTS {
+		windows.CloseHandle(mutex)
+		return nil, e
+	}
+	status, e := windows.WaitForSingleObject(mutex, 1000)
+	if e != nil || (status != 0 && status != 0x80) {
+		windows.CloseHandle(mutex)
+		return nil, errors.New("Preferences busy; try again")
+	}
+	return func() { windows.ReleaseMutex(mutex); windows.CloseHandle(mutex) }, nil
+}
+
 func (h *host) savePreferences(action string) {
 	h.prefsEdited = true
 	if h.configPath == "" {
 		return
 	}
-	name, _ := windows.UTF16PtrFromString("Local\\WinGoBloomPreferences")
-	mutex, e := windows.CreateMutex(nil, false, name)
-	if mutex == 0 {
-		h.state.Status = "Could not open preferences lock"
-		return
-	}
-	if e != nil && e != windows.ERROR_ALREADY_EXISTS {
-		windows.CloseHandle(mutex)
+	unlock, e := lockPreferences()
+	if e != nil {
 		h.state.Status = e.Error()
 		return
 	}
-	defer windows.CloseHandle(mutex)
-	status, e := windows.WaitForSingleObject(mutex, 1000)
-	if e != nil || (status != 0 && status != 0x80) {
-		h.state.Status = "Preferences busy; try again"
-		return
-	}
-	defer windows.ReleaseMutex(mutex)
+	defer unlock()
 	desired := h.state.Preferences()
 	if current, e := model.LoadPreferences(h.configPath); e == nil {
 		desired = model.MergePreferences(current, desired, action)

@@ -43,3 +43,5 @@ For a failure, record build checkpoint, exact action, observed result, and wheth
 - In Files, right-click a local folder (or the ordinary folder background), choose Open Command Prompt here and verify the prompt starts in the correct directory, including a folder name with spaces and &. No administrator prompt, no pre-run command, no menu in portable/network virtual locations or preview samples.
 
 - In a disposable editable local folder, rename a test file, Ctrl+Z and confirm, then Ctrl+Y and confirm. Verify the original content and exact locations. Recreate the destination name before redo (must not overwrite); a new file mutation clears redo. No undo/redo action in read-only namespace.
+
+- Desktop context menu: Save icon layout, drag two icons, Restore saved icon layout, Restore previous icon layout, then restart WinGo. Confirm positions survive, repeating restore does not erase previous layout, and files/shortcut targets are unchanged. Check new/removed icons and different display geometry (grid clamps/rearranges safely; exact cells may differ). No desktop icon group/fence feature.

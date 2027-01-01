@@ -46,6 +46,9 @@ func (h *host) desktopAction(a string) bool {
 			}
 			h.savePreferences(a)
 			return true
+		case "desktop:save-layout", "desktop:restore-layout", "desktop:restore-previous-layout":
+			h.desktopCheckpointAction(a)
+			return true
 		case "desktop:reset":
 			h.state.DesktopPositions = nil
 			h.savePreferences(a)
