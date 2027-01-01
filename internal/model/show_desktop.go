@@ -25,3 +25,9 @@ type ShowDesktopRecord struct {
 func (v ShowDesktopRecord) Matches(hwnd uint64, live WindowIdentity, title string, minimized bool) bool {
 	return hwnd != 0 && hwnd == v.HWND && minimized && v.Identity.Equal(live) && v.Token == live.Token(hwnd, title)
 }
+
+// A downward gesture is a one-way show operation. An explicit Win+D/menu
+// toggle restores only when there are no newly open eligible windows.
+func DesktopShouldRestore(toggle bool, saved, open int) bool {
+	return toggle && saved > 0 && open == 0
+}

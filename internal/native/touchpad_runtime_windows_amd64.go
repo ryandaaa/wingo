@@ -145,7 +145,7 @@ func (h *host) dispatchDockTouchpad(g model.TouchpadGesture) {
 		h.redraw(h.hwnd)
 		pSetForeground.Call(h.hwnd)
 	case model.TouchpadActionDesktop:
-		h.showDesktopAction()
+		h.showDesktopOnly()
 		h.redraw(h.hwnd)
 	}
 }

@@ -43,3 +43,17 @@ func TestShowDesktopMenuTogglesLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestShowDesktopGestureNeverRestores(t *testing.T) {
+	for _, c := range []struct {
+		toggle      bool
+		saved, open int
+		want        bool
+	}{
+		{false, 3, 0, false}, {false, 3, 1, false}, {true, 3, 0, true}, {true, 3, 1, false}, {true, 0, 0, false},
+	} {
+		if got := DesktopShouldRestore(c.toggle, c.saved, c.open); got != c.want {
+			t.Fatal(c, got)
+		}
+	}
+}
