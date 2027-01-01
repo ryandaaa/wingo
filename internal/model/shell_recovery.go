@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // The native watcher uses this policy to decide when a temporary shell has
 // failed open. The precursor state is harmless while Explorer remains present.
@@ -42,4 +45,35 @@ func (w *TemporaryShellWatch) ObserveReason(now time.Time, heartbeat, absent, ne
 
 func (w *TemporaryShellWatch) Observe(now time.Time, heartbeat, absent, newExplorer, parentGone, stop bool) bool {
 	return w.ObserveReason(now, heartbeat, absent, newExplorer, parentGone, stop) != ""
+}
+
+// Each registered dock has an independent heartbeat lifetime. A healthy
+// primary must not conceal a frozen secondary. Shared stock-shell and stop
+// observations still take precedence exactly as in the single-display watch.
+type TemporaryShellFleetWatch struct{ Docks []TemporaryShellWatch }
+
+func NewTemporaryShellFleetWatch(count int, now time.Time) (TemporaryShellFleetWatch, bool) {
+	if count < 1 || count > 4 {
+		return TemporaryShellFleetWatch{}, false
+	}
+	f := TemporaryShellFleetWatch{Docks: make([]TemporaryShellWatch, count)}
+	for i := range f.Docks {
+		f.Docks[i].Observe(now, true, false, false, false, false)
+	}
+	return f, true
+}
+func (f *TemporaryShellFleetWatch) ObserveReason(now time.Time, heartbeatIndex int, absent, newExplorer, parentGone, stop bool) string {
+	if len(f.Docks) < 1 || len(f.Docks) > 4 || heartbeatIndex < -1 || heartbeatIndex >= len(f.Docks) {
+		return "WinGo dock heartbeat identity unavailable"
+	}
+	for i := range f.Docks {
+		reason := f.Docks[i].ObserveReason(now, heartbeatIndex == i, absent, newExplorer, parentGone, stop)
+		if reason != "" {
+			if len(f.Docks) > 1 && reason == "WinGo dock heartbeat timed out" {
+				return fmt.Sprintf("WinGo dock %d heartbeat timed out", i+1)
+			}
+			return reason
+		}
+	}
+	return ""
 }

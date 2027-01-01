@@ -85,8 +85,21 @@ func shellSurfaceAlive(h windows.Handle) bool {
 	status, e := windows.WaitForSingleObject(h, 0)
 	return e == nil && status == uint32(windows.WAIT_TIMEOUT)
 }
+func validShellSurfaceHandles(handles []windows.Handle) bool {
+	if len(handles) < 2 || len(handles) > 8 || len(handles)%2 != 0 {
+		return false
+	}
+	seen := map[windows.Handle]bool{}
+	for _, h := range handles {
+		if h == 0 || seen[h] {
+			return false
+		}
+		seen[h] = true
+	}
+	return true
+}
 func allShellSurfacesAlive(handles []windows.Handle) bool {
-	if len(handles) != 2 {
+	if !validShellSurfaceHandles(handles) {
 		return false
 	}
 	for _, h := range handles {
@@ -97,7 +110,7 @@ func allShellSurfacesAlive(handles []windows.Handle) bool {
 	return true
 }
 func waitShellSurfacesGone(handles []windows.Handle, timeout uint32) error {
-	if len(handles) != 2 || handles[0] == 0 || handles[1] == 0 || handles[0] == handles[1] {
+	if !validShellSurfaceHandles(handles) {
 		return errors.New("shell surface exit barrier unavailable")
 	}
 	status, e := windows.WaitForMultipleObjects(handles, true, timeout)

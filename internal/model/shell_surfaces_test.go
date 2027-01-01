@@ -18,3 +18,32 @@ func TestShellSurfaceIdentityCanonical(t *testing.T) {
 		}
 	}
 }
+
+func TestMultiDisplaySurfaceIdentityPairs(t *testing.T) {
+	for _, n := range []int{2, 3, 4} {
+		refs := make([]SurfaceProcessRef, n*2)
+		for i := range refs {
+			refs[i] = SurfaceProcessRef{Role: ShellSurfaceRole(i < n, i%n, n), PID: uint32(i + 101), Started: uint64(i + 500)}
+		}
+		raw, e := EncodeShellSurfaces(refs)
+		if e != nil {
+			t.Fatal(e)
+		}
+		got, e := ParseShellSurfaces(raw)
+		if e != nil || len(got) != len(refs) {
+			t.Fatal(got, e)
+		}
+		for i, r := range refs {
+			if got[i] != r {
+				t.Fatal("wrong identity order")
+			}
+		}
+		refs[n].PID = refs[0].PID
+		if _, e := EncodeShellSurfaces(refs); e == nil {
+			t.Fatal("duplicate process accepted")
+		}
+	}
+	if _, e := ParseShellSurfaces("dock0:1:2,dock1:3:4,desktop1:5:6,desktop0:7:8"); e == nil {
+		t.Fatal("wrong display role order accepted")
+	}
+}

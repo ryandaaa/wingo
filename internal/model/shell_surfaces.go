@@ -7,35 +7,54 @@ import (
 	"strings"
 )
 
-// SurfaceProcessRef is the identity of one supervisor-created surface, not
-// a process name or a PID-only capability. Only the current two required
-// surfaces are admitted; application processes are never part of the lease.
+// SurfaceProcessRef is the identity of a supervisor-created surface, not
+// a process name or a PID-only capability. Each display has one dock and
+// one desktop; ordinary application processes are not part of this lease.
 type SurfaceProcessRef struct {
 	Role    string
 	PID     uint32
 	Started uint64
 }
 
+func ShellSurfaceRole(dock bool, index, count int) string {
+	if count < 1 || count > 4 || index < 0 || index >= count {
+		return ""
+	}
+	kind := "desktop"
+	if dock {
+		kind = "dock"
+	}
+	if count == 1 {
+		return kind
+	}
+	return fmt.Sprintf("%s%d", kind, index)
+}
 func EncodeShellSurfaces(refs []SurfaceProcessRef) (string, error) {
-	if len(refs) != 2 || refs[0].Role != "dock" || refs[1].Role != "desktop" || refs[0].PID == refs[1].PID {
-		return "", errors.New("expected distinct dock and desktop surface identities")
+	if len(refs) < 2 || len(refs) > 8 || len(refs)%2 != 0 {
+		return "", errors.New("expected one dock and desktop per display")
 	}
-	for _, r := range refs {
-		if r.PID == 0 || r.Started == 0 {
-			return "", errors.New("invalid surface process identity")
+	count := len(refs) / 2
+	seen := map[uint32]bool{}
+	parts := make([]string, len(refs))
+	for i, r := range refs {
+		expected := ShellSurfaceRole(i < count, i%count, count)
+		if r.Role != expected || r.PID == 0 || r.Started == 0 || seen[r.PID] {
+			return "", errors.New("invalid or duplicate shell surface identity")
 		}
+		seen[r.PID] = true
+		parts[i] = fmt.Sprintf("%s:%d:%d", r.Role, r.PID, r.Started)
 	}
-	return fmt.Sprintf("dock:%d:%d,desktop:%d:%d", refs[0].PID, refs[0].Started, refs[1].PID, refs[1].Started), nil
+	return strings.Join(parts, ","), nil
 }
 func ParseShellSurfaces(raw string) ([]SurfaceProcessRef, error) {
-	if len(raw) > 90 {
+	if len(raw) > 400 {
 		return nil, errors.New("surface identity list too long")
 	}
 	parts := strings.Split(raw, ",")
-	if len(parts) != 2 {
-		return nil, errors.New("expected exactly two shell surfaces")
+	if len(parts) < 2 || len(parts) > 8 || len(parts)%2 != 0 {
+		return nil, errors.New("expected matching dock and desktop identities")
 	}
-	refs := make([]SurfaceProcessRef, 2)
+	refs := make([]SurfaceProcessRef, len(parts))
 	for i, part := range parts {
 		fields := strings.Split(part, ":")
 		if len(fields) != 3 {

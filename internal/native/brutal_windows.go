@@ -259,9 +259,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	defer windows.CloseHandle(g.parent)
 	defer windows.CloseHandle(g.stop)
 	refs, e := model.ParseShellSurfaces(surfaceList)
-	if e != nil {
+	if e != nil || len(refs) != 2 {
 		windows.CloseHandle(g.ready)
-		return e
+		return errors.New("Temporary shell requires the exact two single-display surfaces")
 	}
 	var surfaceHandles []windows.Handle
 	defer func() {
@@ -401,13 +401,13 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	if metricsOK {
 		setMinimizedHidden(true)
 	}
-	var watch model.TemporaryShellWatch
-	watch.Observe(time.Now(), true, false, false, false, false)
+	watch, _ := model.NewTemporaryShellFleetWatch(1, time.Now())
 	reason := ""
 	lastDisplayCheck := time.Time{}
+	waitHandles := append([]windows.Handle{g.parent, g.stop, beatHandle}, surfaceHandles...)
 	for {
-		status, e := windows.WaitForMultipleObjects([]windows.Handle{g.parent, g.stop, beatHandle, surfaceHandles[0], surfaceHandles[1]}, false, 750)
-		if e == nil && (status == windows.WAIT_OBJECT_0+3 || status == windows.WAIT_OBJECT_0+4) {
+		status, e := windows.WaitForMultipleObjects(waitHandles, false, 750)
+		if e == nil && status >= windows.WAIT_OBJECT_0+3 && status < windows.WAIT_OBJECT_0+uint32(len(waitHandles)) {
 			reason = "WinGo desktop or top bar exited"
 			break
 		}
@@ -430,8 +430,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		if metricsOK && status != windows.WAIT_OBJECT_0 && status != windows.WAIT_OBJECT_0+1 {
 			setMinimizedHidden(true)
 		}
-		heartbeat := status == windows.WAIT_OBJECT_0+2
-		if heartbeat {
+		heartbeatIndex := -1
+		if status == windows.WAIT_OBJECT_0+2 {
+			heartbeatIndex = 0
 			_ = windows.ResetEvent(beatHandle)
 		}
 		// A briefly missing shell window before the original process actually
@@ -467,7 +468,7 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		}
 		p, id, e := requireStockExplorer()
 		newShell := e == nil && (p != shellPID || id.Started != shellStarted)
-		reason = watch.ObserveReason(time.Now(), heartbeat, absent, newShell, status == windows.WAIT_OBJECT_0, status == windows.WAIT_OBJECT_0+1)
+		reason = watch.ObserveReason(time.Now(), heartbeatIndex, absent, newShell, status == windows.WAIT_OBJECT_0, status == windows.WAIT_OBJECT_0+1)
 		if reason != "" {
 			break
 		}

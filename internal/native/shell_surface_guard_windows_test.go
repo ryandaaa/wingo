@@ -136,3 +136,39 @@ func TestNativeShellSurfaceVerifiesDisposableChild(t *testing.T) {
 		t.Fatal("exited process was considered alive")
 	}
 }
+
+func TestNativeAllDisplaySurfaceBarrier(t *testing.T) {
+	var handles []windows.Handle
+	defer func() {
+		for _, h := range handles {
+			windows.CloseHandle(h)
+		}
+	}()
+	for i := 0; i < 4; i++ {
+		_, h, e := newOverlayEvent()
+		if e != nil {
+			t.Fatal(e)
+		}
+		handles = append(handles, h)
+	}
+	if !allShellSurfacesAlive(handles) {
+		t.Fatal("fresh surface fleet not live")
+	}
+	for _, h := range handles[:3] {
+		if e := windows.SetEvent(h); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if waitShellSurfacesGone(handles, 10) == nil {
+		t.Fatal("partial multi surface exit accepted")
+	}
+	if e := windows.SetEvent(handles[3]); e != nil {
+		t.Fatal(e)
+	}
+	if e := waitShellSurfacesGone(handles, 100); e != nil {
+		t.Fatal(e)
+	}
+	if waitShellSurfacesGone([]windows.Handle{handles[0], handles[1], handles[2], handles[2]}, 0) == nil {
+		t.Fatal("duplicate multi-surface accepted")
+	}
+}

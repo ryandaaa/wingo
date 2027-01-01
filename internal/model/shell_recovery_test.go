@@ -60,3 +60,36 @@ func TestTemporaryShellReportsExactRecoveryReason(t *testing.T) {
 		})
 	}
 }
+
+func TestTemporaryShellFleetDetectsSilentSecondary(t *testing.T) {
+	now := time.Unix(1000, 0)
+	f, ok := NewTemporaryShellFleetWatch(3, now)
+	if !ok {
+		t.Fatal("valid display fleet rejected")
+	}
+	for i := 0; i < 3; i++ {
+		if s := f.ObserveReason(now.Add(time.Second), i, true, false, false, false); s != "" {
+			t.Fatal(s)
+		}
+	}
+	for _, sec := range []int{2, 5, 8, 10} {
+		for _, dock := range []int{0, 2} {
+			if reason := f.ObserveReason(now.Add(time.Duration(sec)*time.Second), dock, true, false, false, false); reason != "" {
+				t.Fatalf("%d %s", sec, reason)
+			}
+		}
+	}
+	if s := f.ObserveReason(now.Add(11*time.Second), 0, true, false, false, false); s != "WinGo dock 2 heartbeat timed out" {
+		t.Fatal(s)
+	}
+	if s := f.ObserveReason(now.Add(12*time.Second), 0, true, true, false, false); s != "Windows restarted Explorer" {
+		t.Fatal(s)
+	}
+	f, ok = NewTemporaryShellFleetWatch(1, now)
+	if !ok || f.ObserveReason(now.Add(10*time.Second), -1, true, false, false, false) != "WinGo dock heartbeat timed out" {
+		t.Fatal("single display behavior changed")
+	}
+	if _, ok = NewTemporaryShellFleetWatch(5, now); ok {
+		t.Fatal("unsupported fleet")
+	}
+}
