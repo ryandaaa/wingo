@@ -31,6 +31,9 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     # Read-only storage mapping; no eject/removal test is run on CI disks.
     go test -v ./internal/native -run '^TestReadOnlyRemovableInventoryNative$'
     if ($LASTEXITCODE -ne 0) { throw 'Read-only storage mapping smoke failed' }
+    # Report actual native availability and silent WAV metadata, never fabricate playback.
+    go test -v -count=1 ./internal/native -run '^TestNativeMFPlayLocalSilentWave$'
+    if ($LASTEXITCODE -ne 0) { throw 'Native silent-media metadata smoke failed' }
 }
 
 foreach ($backend in @('auto','gdi')) {
