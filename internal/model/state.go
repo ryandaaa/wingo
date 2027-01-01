@@ -216,6 +216,7 @@ type State struct {
 	DockAlwaysVisible                                                                                         bool
 	DockHideProgress                                                                                          float64
 	FilesDropTarget                                                                                           string
+	FilesRightDrag                                                                                            bool
 	Edit                                                                                                      Edit
 	NativeIcons                                                                                               map[string]image.Image
 	Running                                                                                                   map[string]bool

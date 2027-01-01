@@ -326,6 +326,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.redraw(hwnd)
 		return 0
 	case 0x0201:
+		if h.rightFileDrag.Pressed != "" {
+			h.cancelRightFileDrag()
+			return 0
+		}
 		h.cancelPixelScroll()
 		h.cancelNoteBodyWheel()
 		if h.state.IndependentDesktop() {
@@ -358,6 +362,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.redraw(hwnd)
 		return 0
 	case 0x0215, 0x001f:
+		h.cancelRightFileDrag()
 		h.leftButtonDown = false
 		h.pressed = ""
 		h.cancelPanelScrollbar()
@@ -377,6 +382,9 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 	case 0x0200:
 		h.trackMouseLeave()
 		x, y := coords(lp)
+		if h.updateRightFileDrag(x, y) {
+			return 0
+		}
 		if h.updatePanelScrollbar(y) {
 			return 0
 		}
@@ -467,11 +475,20 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		}
 		h.middlePressed = ""
 		return 0
+	case 0x0204:
+		x, y := coords(lp)
+		h.beginRightFileDrag(x, y)
+		if h.rightFileDrag.Pressed != "" {
+			return 0
+		}
 	case 0x0205:
 		if h.state.IndependentDesktop() {
 			h.notifyDesktopOutsideClick()
 		}
 		x, y := coords(lp)
+		if h.finishRightFileDrag(x, y) {
+			return 0
+		}
 		a := h.frame.HitAt(x, y)
 		if h.legacyTrayClick(a, traySecondary, x, y) {
 			h.redraw(hwnd)
@@ -523,6 +540,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		}
 		if len(h.state.Menu.Items) > 0 {
 			if !strings.HasPrefix(a, "menu:") {
+				h.rightDropPlan = model.RightFileDrop{}
 				h.state.Menu = model.ContextMenu{}
 				h.redraw(hwnd)
 				return 0
@@ -865,6 +883,13 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		r, _, _ := pDef.Call(hwnd, uintptr(msg), wp, lp)
 		return r
 	case 0x0100:
+		if wp == 0x1b {
+			h.rightDropPlan = model.RightFileDrop{}
+			if h.rightFileDrag.Pressed != "" {
+				h.cancelRightFileDrag()
+				return 0
+			}
+		}
 		if h.state.Panel == "Window switcher" {
 			switch wp {
 			case 0x1b:

@@ -13,6 +13,9 @@ import (
 )
 
 func (h *host) systemAction(a string) bool {
+	if h.rightFileDropAction(a) {
+		return true
+	}
 	if h.batchRenameAction(a) {
 		return true
 	}

@@ -270,6 +270,8 @@ type host struct {
 	checksumResults                                      chan checksumReply
 	checksumCancel                                       context.CancelFunc
 	checksumDiscard                                      bool
+	rightFileDrag                                        rightFileDrag
+	rightDropPlan                                        model.RightFileDrop
 	indexResult                                          chan indexBuildResult
 	indexRun                                             *indexJob
 	indexWanted                                          model.IndexQueryKey

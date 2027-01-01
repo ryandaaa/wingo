@@ -433,6 +433,9 @@ func (c *canvas) explorer() {
 	}
 	if c.s.FilesDropTarget != "" {
 		label = "Copy into " + filepath.Base(c.s.FilesDropTarget)
+		if c.s.FilesRightDrag {
+			label = "Drop into " + filepath.Base(c.s.FilesDropTarget)
+		}
 	}
 	c.opticalText(c.ellipsis(label, max(50, r.W*.55), 11, 400), r.X+16, r.Bottom()-14, 11, 400, c.p.Sub)
 	mode := "Preview workspace"
