@@ -47,7 +47,15 @@ func (s *touchpadStream) complete(device uint64, pts []model.TouchpadContact, no
 	if s == nil || !s.enabled || device == 0 || device != s.device || now.IsZero() {
 		return model.GestureNone
 	}
-	s.last = now
+	// Silence is only ambiguous while contacts are still down. Once a
+	// complete zero-contact frame has actually arrived, the stream is
+	// safely idle and remains armed. Running the timeout on that frame
+	// would re-block the *next* swipe after every 500 ms pause.
+	if len(pts) == 0 {
+		s.last = time.Time{}
+	} else {
+		s.last = now
+	}
 	if s.awaitRelease {
 		if len(pts) == 0 {
 			s.awaitRelease = false
