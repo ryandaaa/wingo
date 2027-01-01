@@ -5,6 +5,22 @@ import (
 	"testing"
 )
 
+func TestPlayerLaunchArgsAndGeneration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "local media.wav")
+	args := ChildSurfaceArgs("media", path, true, false)
+	if len(args) != 3 || args[0] != "-media" || args[1] != path || args[2] != "-dark" {
+		t.Fatalf("media args: %v", args)
+	}
+	p := Player{}
+	if !p.SetQueue([]string{path}) {
+		t.Fatal("queue")
+	}
+	generation := p.Generation
+	if !p.Select(0) || p.Generation <= generation {
+		t.Fatal("selection did not invalidate a stale slider")
+	}
+}
+
 func TestPlayerQueueAndOnlyVerifiedEnd(t *testing.T) {
 	dir := t.TempDir()
 	a, b := filepath.Join(dir, "a.wav"), filepath.Join(dir, "b.mp4")

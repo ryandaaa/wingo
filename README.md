@@ -71,13 +71,14 @@ A readable view of what is occupying a volume or folder. The treemap, ranked con
 | **studio.** | **calculator.** |
 | :--- | :--- |
 | ![Studio appearance settings in dark mode](docs/showcase/studio.png) | ![Calculator showing a percentage calculation](docs/showcase/calculator.png) |
-| A practical place to tune appearance, wallpaper, accents, motion and shell behavior. | Standard and scientific expressions, keyboard entry and calculation history. |
+| A practical place to tune appearance, wallpaper, accents, motion and shell behavior. | Standard, scientific, offline unit conversion and exact programmer calculations. |
 
 Other included tools are intentionally modest:
 
 | Tool | What it does |
 | :--- | :--- |
 | **photos.** | A local image viewer with zoom, pan, rotation, neighboring images and gallery views. |
+| **player.** | Experimental local audio/video, queue, seek and per-player volume using Windows Media Foundation; actual playback depends on installed codecs and hardware. |
 | **archives.** | Browse supported local archives and explicitly extract files. ZIP creation is available from Files. |
 | **screenshot.** | Capture a region, window or screen; copy or save the result. Experimental local recording is also included. |
 | **clipboard.** | An optional, current-session text history that can be stopped and cleared. |

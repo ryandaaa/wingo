@@ -180,6 +180,9 @@ func (s *State) Context(action string, x, y float64) {
 		if !s.Packing {
 			items = append(items, MenuItem{"Create ZIP archive…", "file-archive", "pack:selected"})
 		}
+		if len(s.Explorer.SelectedPaths()) == 1 && IsPlayerMedia(p) {
+			items = append(items, MenuItem{"Open in " + InternalAppTitle("Player"), "play", "player:open-file:" + p})
+		}
 		if IsPhoto(p) {
 			items = append(items, MenuItem{"Open in " + InternalAppTitle("Photos"), "image", "photo:open-selected"})
 		}

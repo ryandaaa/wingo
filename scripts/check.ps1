@@ -48,7 +48,7 @@ foreach ($backend in @('auto','gdi')) {
     $result | Format-Table
 }
 Remove-Item Env:WINGO_GDI,Env:WINGO_SMOKE_DIR -ErrorAction SilentlyContinue
-foreach ($mode in @('files','studio','dock','calc','photos','notes','archives','capture','clipboard')) {
+foreach ($mode in @('files','studio','dock','calc','photos','player','notes','archives','capture','clipboard')) {
     $env:WINGO_SMOKE_DIR = (Join-Path $PWD "dist/smoke-$mode")
     $p = Start-Process -FilePath (Join-Path $PWD 'dist/WinGo.exe') -ArgumentList "-$mode","-sandbox" -PassThru
     if (!$p.WaitForExit(30000)) { $p.Kill(); throw "Native $mode smoke timed out" }

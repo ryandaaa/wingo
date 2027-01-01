@@ -100,7 +100,7 @@ func (h *host) dockDropAt(px, py float64) string {
 	switch n {
 	case "Files", "Photos", "Notes", "Archives":
 		return n
-	case "Studio", "Settings", "Calculator", "Task Manager", "Registry Editor", "Event Viewer", "Device Manager", "Disk usage", "Screenshot", "Clipboard":
+	case "Studio", "Settings", "Calculator", "Player", "Task Manager", "Registry Editor", "Event Viewer", "Device Manager", "Disk usage", "Screenshot", "Clipboard":
 		return ""
 	}
 	if model.SafeDropAppExe(h.jumpExe(n)) {

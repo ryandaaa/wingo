@@ -67,6 +67,8 @@ func main() {
 	notes := flag.Bool("notes", false, "open independent WinGo Notes")
 	note := flag.String("note", "", "open a text file in WinGo Notes")
 	photos := flag.Bool("photos", false, "open the independent image viewer")
+	player := flag.Bool("player", false, "open the independent local media player")
+	media := flag.String("media", "", "open a local media file in Player")
 	photo := flag.String("photo", "", "open an image in the independent viewer")
 	tasks := flag.Bool("tasks", false, "open independent read-only Task Manager")
 	devices := flag.Bool("devices", false, "open read-only Device Manager")
@@ -169,12 +171,12 @@ func main() {
 		return
 	}
 	count := 0
-	for _, v := range []bool{*files, *studio, *dock, *overlay, *overlayAll, *brutal, *brutalGuarded, *brutalWatch, *desktop, *tasks, *devices, *events, *registryViewer, *disk, *clipboard, *capture, *calc, *photos || *photo != "", *notes || *note != "", *archives || *archive != ""} {
+	for _, v := range []bool{*files, *studio, *dock, *overlay, *overlayAll, *brutal, *brutalGuarded, *brutalWatch, *desktop, *tasks, *devices, *events, *registryViewer, *disk, *clipboard, *capture, *calc, *photos || *photo != "", *player || *media != "", *notes || *note != "", *archives || *archive != ""} {
 		if v {
 			count++
 		}
 	}
-	if (*editRoot != "" && (!*files || *browse != "" || *sandbox)) || count > 1 || (*browse != "" && *sandbox) || (*browse != "" && (*studio || *tasks || *devices || *events || *registryViewer || *clipboard || *capture || *calc || *photos || *photo != "" || *notes || *note != "" || *archives || *archive != "")) {
+	if (*editRoot != "" && (!*files || *browse != "" || *sandbox)) || count > 1 || (*browse != "" && *sandbox) || (*browse != "" && (*studio || *tasks || *devices || *events || *registryViewer || *clipboard || *capture || *calc || *photos || *photo != "" || *player || *media != "" || *notes || *note != "" || *archives || *archive != "")) {
 		fmt.Fprintln(os.Stderr, "Choose one surface and either -browse or -sandbox.")
 		os.Exit(2)
 	}
@@ -356,6 +358,15 @@ func main() {
 				os.Exit(1)
 			}
 			s.Photo.Path = p
+		}
+	case *player || *media != "":
+		s.Surface = model.SurfaceWindow
+		s.Window = "Player"
+		if *media != "" {
+			p, e := filepath.Abs(*media)
+			if e != nil || !s.Player.SetQueue([]string{p}) {
+				s.Player.Error = "Choose a supported local media file"
+			}
 		}
 	case *clipboard:
 		s.Surface = model.SurfaceWindow

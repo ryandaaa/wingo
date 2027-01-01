@@ -38,11 +38,12 @@ const (
 
 type Player struct {
 	Queue                      []string
-	Index                      int
+	Index, QueueScroll         int
+	Generation                 uint64
 	Repeat                     PlayerRepeat
 	Loading                    bool
 	Snapshot                   PlayerSnapshot
-	Error                      string
+	Error, Notice              string
 	QueueOpen, Fullscreen      bool
 	seenPlaying                bool
 	lastPosition, lastDuration int64
@@ -81,6 +82,8 @@ func (p *Player) SetQueue(paths []string) bool {
 		return false
 	}
 	p.Queue = q
+	p.QueueScroll = 0
+	p.QueueOpen = len(q) > 1
 	return p.Select(0)
 }
 func (p *Player) Current() string {
@@ -94,8 +97,10 @@ func (p *Player) Select(index int) bool {
 		return false
 	}
 	p.Index = index
+	p.Generation++
 	p.Loading = true
 	p.Error = ""
+	p.Notice = ""
 	p.Snapshot = PlayerSnapshot{}
 	p.seenPlaying = false
 	p.lastPosition, p.lastDuration = 0, 0

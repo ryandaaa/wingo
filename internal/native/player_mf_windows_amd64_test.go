@@ -4,6 +4,7 @@ package native
 
 import (
 	"encoding/binary"
+	"golang.org/x/sys/windows"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -44,6 +45,30 @@ func TestNativeMFPlayLocalSilentWave(t *testing.T) {
 		t.Skipf("Runner cannot initialize MFPlay for silent PCM: %v", e)
 	}
 	defer player.close()
+	// A standalone synchronous media item resolves the source without audio output.
+	nativePath, e := windows.UTF16PtrFromString(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	sourceVerified := false
+	var item uintptr
+	if e = player.method(14, uintptr(unsafe.Pointer(nativePath)), 1, 0, uintptr(unsafe.Pointer(&item))); e != nil || item == 0 {
+		t.Logf("Synchronous source metadata unavailable: %v", e)
+	} else {
+		var pv propVariant
+		hr := com(item, 13, uintptr(unsafe.Pointer(&mfp100ns)), uintptr(unsafe.Pointer(&pv)))
+		if !failed(hr) && pv.VT == 20 {
+			if pv.Ptr != 10_000_000 {
+				t.Errorf("unexpected synchronous WAV duration: %d", pv.Ptr)
+			}
+			sourceVerified = true
+			t.Log("Synchronous WAV duration verified without playback")
+		} else {
+			t.Logf("Source duration unavailable: HRESULT 0x%08x, VT %d", uint32(hr), pv.VT)
+		}
+		pPropVariantClear.Call(uintptr(unsafe.Pointer(&pv)))
+		com(item, 2)
+	}
 	peek := user32.NewProc("PeekMessageW")
 	for until := time.Now().Add(3 * time.Second); time.Now().Before(until); {
 		for i := 0; i < 32; i++ {
@@ -68,6 +93,10 @@ func TestNativeMFPlayLocalSilentWave(t *testing.T) {
 			return
 		}
 		time.Sleep(25 * time.Millisecond)
+	}
+	if sourceVerified {
+		t.Log("Source duration verified; live player timeline unavailable (playback not requested)")
+		return
 	}
 	t.Skip("Runner did not expose MFPlay WAV metadata")
 }

@@ -10,6 +10,7 @@ var internalAppIDs = map[string]string{
 	"Notes":           "Notes",
 	"Archives":        "Archives",
 	"Photos":          "Photos",
+	"Player":          "Player",
 	"Calculator":      "Calculator",
 	"Files":           "Files",
 	"Studio":          "Studio",

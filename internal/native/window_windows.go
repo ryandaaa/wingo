@@ -163,6 +163,7 @@ type host struct {
 	photoPending                                         string
 	photoBusy                                            bool
 	photoResult                                          chan photoLoad
+	playerHost                                           mediaPlayerHost
 	photoCopyBusy                                        bool
 	photoCopyResult                                      chan photoClipboardResult
 	photoPan                                             photoPan
@@ -591,6 +592,10 @@ func Run(s *model.State) error {
 			defer h.closeNoteEditor()
 		}
 	}
+	if s.Window == "Player" && h.smoke == nil {
+		h.startPlayerHost()
+		defer h.closePlayerHost()
+	}
 	if s.Window == "Capture" {
 		h.initCapture()
 	}
@@ -730,6 +735,9 @@ func (h *host) paint(hwnd uintptr) {
 			}
 			h.layoutLibraryEditors(l.Title, l.Body, p.Ink, p.Paper)
 		}
+	}
+	if h.state.Window == "Player" && h.smoke == nil {
+		h.layoutMediaPlayer(w, ht, dpi)
 	}
 	changed := h.dirty || h.frame.Image == nil || h.frame.Image.Bounds().Dx() != w || h.frame.Image.Bounds().Dy() != ht
 	if changed {

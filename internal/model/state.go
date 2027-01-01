@@ -13,7 +13,7 @@ import (
 type App struct{ Name, Icon, Color, Path, AUMID string }
 
 var DefaultApps = []App{
-	{"Files", "folder-open", "#f2bd56", "", ""}, {"Jelajah", "globe", "#89c5ee", "", ""}, {"Nada", "music-2", "#ff8a73", "", ""}, {"Baca", "book-open", "#a7dcc0", "", ""}, {"Tonton", "play", "#d7c6ff", "", ""}, {"Settings", "settings", "#d6f977", "", ""}, {"Terminal", "terminal", "#185243", "", ""}, {"Photos", "image", "#89c5ee", "", ""}, {"Calendar", "calendar-days", "#89c5ee", "", ""}, {"Calculator", "calculator", "#185243", "", ""}, {"Notes", "notebook-pen", "#d7c6ff", "", ""}, {"Archives", "folder-open", "#f2bd56", "", ""}, {"Screenshot", "monitor", "#a7dcc0", "", ""}, {"Clipboard", "clipboard", "#d7c6ff", "", ""}, {"Studio", "shapes", "#d7c6ff", "", ""}, {"Task Manager", "monitor", "#a7dcc0", "", ""}, {"Device Manager", "monitor", "#d7c6ff", "", ""}, {"Event Viewer", "activity", "#d7c6ff", "", ""}, {"Registry Editor", "layers", "#d7c6ff", "", ""}, {"Disk usage", "monitor", "#d7c6ff", "", ""},
+	{"Files", "folder-open", "#f2bd56", "", ""}, {"Jelajah", "globe", "#89c5ee", "", ""}, {"Nada", "music-2", "#ff8a73", "", ""}, {"Baca", "book-open", "#a7dcc0", "", ""}, {"Tonton", "play", "#d7c6ff", "", ""}, {"Settings", "settings", "#d6f977", "", ""}, {"Terminal", "terminal", "#185243", "", ""}, {"Photos", "image", "#89c5ee", "", ""}, {"Player", "play", "#d7c6ff", "", ""}, {"Calendar", "calendar-days", "#89c5ee", "", ""}, {"Calculator", "calculator", "#185243", "", ""}, {"Notes", "notebook-pen", "#d7c6ff", "", ""}, {"Archives", "folder-open", "#f2bd56", "", ""}, {"Screenshot", "monitor", "#a7dcc0", "", ""}, {"Clipboard", "clipboard", "#d7c6ff", "", ""}, {"Studio", "shapes", "#d7c6ff", "", ""}, {"Task Manager", "monitor", "#a7dcc0", "", ""}, {"Device Manager", "monitor", "#d7c6ff", "", ""}, {"Event Viewer", "activity", "#d7c6ff", "", ""}, {"Registry Editor", "layers", "#d7c6ff", "", ""}, {"Disk usage", "monitor", "#d7c6ff", "", ""},
 }
 
 type WiFiNetwork struct {
@@ -75,6 +75,7 @@ type State struct {
 	SwitcherIndex                                                                                             int
 	PreviewPositions                                                                                          map[string]DesktopPoint
 	Photo                                                                                                     Photo
+	Player                                                                                                    Player
 	Capture                                                                                                   Capture
 	ClipHistory                                                                                               ClipHistory
 	Note                                                                                                      Note
@@ -317,6 +318,8 @@ func (s *State) Act(a string) {
 		switch arg {
 		case "Photos":
 			s.Window = "Photo"
+		case "Player":
+			s.Window = "Player"
 		case "Calculator":
 			s.Window = "Calc"
 			s.SetFocus("calc")

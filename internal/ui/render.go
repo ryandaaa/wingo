@@ -294,6 +294,8 @@ func (e *Engine) RenderReusable(s *model.State, width, height int, scale float64
 			c.archive()
 		} else if s.Window == "Notes" {
 			c.notes()
+		} else if s.Window == "Player" {
+			c.player()
 		} else if s.Window == "Photo" {
 			c.photo()
 		} else if s.Window == "Calc" {
@@ -388,6 +390,8 @@ func CaptionPalette(s *model.State) Palette {
 		}
 	case "Photo":
 		p = photoPalette(s.Dark)
+	case "Player":
+		p = playerPalette(s.Dark)
 	case "Archive":
 		p = zipPalette(s.Dark)
 	case "Calc":

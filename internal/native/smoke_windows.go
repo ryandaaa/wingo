@@ -47,6 +47,8 @@ func smokeScenes(s *model.State) []string {
 			return []string{"calc"}
 		case "Photo":
 			return []string{"photo"}
+		case "Player":
+			return []string{"player"}
 		case "Notes":
 			return []string{"notes"}
 		case "Clipboard":
@@ -123,6 +125,8 @@ func (h *host) smokeTick() {
 		h.state.EvaluateCalc()
 	case "photo":
 		h.state.Window = "Photo"
+	case "player":
+		h.state.Window = "Player"
 	case "notes":
 		h.state.Window = "Notes"
 		h.state.Note = model.EmptyNote()
