@@ -9,9 +9,11 @@ import (
 
 type MenuItem struct{ Label, Icon, Action string }
 type ContextMenu struct {
-	Scroll int
-	X, Y   float64
-	Items  []MenuItem
+	Scroll       int
+	KeyIndex     int // 1-based; zero means no keyboard highlight
+	X, Y         float64
+	Items        []MenuItem
+	FilesContext *FilesMenuContext
 }
 
 func (s *State) Context(action string, x, y float64) {
@@ -363,6 +365,7 @@ func (s *State) Context(action string, x, y float64) {
 	}
 	if len(items) > 0 {
 		s.Menu = ContextMenu{X: x, Y: y, Items: items}
+		s.BindFilesMenu()
 		s.Focus = ""
 	}
 }

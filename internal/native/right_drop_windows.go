@@ -137,6 +137,7 @@ func (h *host) finishRightFileDrag(x, y float64) bool {
 		{Label: "Move into " + filepath.Base(d.Draft.Destination), Icon: "arrow-right", Action: "right-drop:move"},
 		{Label: "Cancel", Icon: "x", Action: "right-drop:cancel"},
 	}}
+	h.state.BindFilesMenu()
 	h.state.Focus = ""
 	h.redraw(h.hwnd)
 	return true

@@ -583,71 +583,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 				return 0
 			}
 		}
-		if a == "" {
-			h.state.SetDesktopSelection(nil)
-			h.state.Panel = ""
-			h.state.Focus = ""
-		} else {
-			if p, ok := strings.CutPrefix(a, "indexedfile:"); ok {
-				h.openIndexedPath(p)
-			} else if p, ok := strings.CutPrefix(a, "searchfile:"); ok {
-				h.openPath(p)
-			} else if a == "open-selected" {
-				h.openSelected()
-			} else if !h.systemAction(a) && !h.appAction(a) {
-				h.state.Act(a)
-				if a == "app:Registry Editor" {
-					h.requestRegistry()
-				}
-				if a == "app:Event Viewer" {
-					h.requestEvents()
-				}
-				if a == "app:Device Manager" {
-					h.requestDeviceInventory()
-				}
-				if a == "app:Task Manager" {
-					h.requestTasks()
-					pSetTimer.Call(hwnd, 4, 2000, 0)
-				}
-				if a == "panel:Quick" || a == "panel:Accessibility" {
-					h.requestAccessibility("")
-				}
-				if a == "panel:Quick" {
-					h.requestMedia("")
-					h.requestPowerMode("")
-				}
-				if a == "panel:Quick" || a == "panel:Wi-Fi" || a == "panel:Bluetooth" {
-					h.requestRadios(0, false)
-				}
-				if a == "panel:Wi-Fi" && h.state.Panel == "Wi-Fi" {
-					h.refreshWiFi()
-				}
-				if a == "panel:Bluetooth" && h.state.Panel == "Bluetooth" {
-					h.requestBluetooth()
-				}
-				if a == "panel:VPN" && h.state.Panel == "VPN" {
-					h.requestVPN("", "")
-				}
-				if a == "panel:Battery saver" && h.state.Panel == "Battery saver" {
-					h.requestPowerMode("")
-				}
-				if a == "panel:Audio" && h.state.Panel == "Audio" {
-					h.requestAudioDetails()
-					pSetTimer.Call(hwnd, 6, 2000, 0)
-				}
-				if a == "panel:Quick" && h.state.Panel == "Quick" {
-					h.requestBrightness(nil)
-				}
-				if a == "theme" || a == "motion" || a == "dock-autohide" || strings.HasPrefix(a, "tone:") || strings.HasPrefix(a, "accent:") || strings.HasPrefix(a, "pin:") || strings.HasPrefix(a, "dockpin:") || strings.HasPrefix(a, "quick-toggle:") || strings.HasPrefix(a, "quick-move:") || a == "sidebar:toggle" || a == "tabs:expand" || a == "tabs:collapse" {
-					if a != "sidebar:toggle" && a != "tabs:expand" && a != "tabs:collapse" {
-						h.refreshWindows()
-					}
-					h.savePreferences(a)
-				}
-			}
-		}
-		h.startAnimation(a)
-		h.redraw(hwnd)
+		h.dispatchSurfaceAction(hwnd, a)
 		return 0
 	case 0x0203:
 		x, y := coords(lp)
@@ -751,6 +687,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 						h.state.LegacyTrayScroll = max(0, min(r.Limit, h.state.LegacyTrayScroll+delta/3))
 					} else if r.Path == "@menu" {
 						h.state.Menu.Scroll = max(0, min(r.Limit, h.state.Menu.Scroll+delta))
+						h.state.Menu.KeyIndex = 0
 					} else if r.Path == "@clip" {
 						h.state.ClipHistory.Scroll = max(0, min(r.Limit, h.state.ClipHistory.Scroll+delta))
 					} else if r.Path == "@archive" {
@@ -1878,3 +1815,72 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 }
 
 type minMaxInfo struct{ Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize point }
+
+// Shared explicit click and keyboard-menu action path.
+func (h *host) dispatchSurfaceAction(hwnd uintptr, a string) {
+	if a == "" {
+		h.state.SetDesktopSelection(nil)
+		h.state.Panel = ""
+		h.state.Focus = ""
+	} else {
+		if p, ok := strings.CutPrefix(a, "indexedfile:"); ok {
+			h.openIndexedPath(p)
+		} else if p, ok := strings.CutPrefix(a, "searchfile:"); ok {
+			h.openPath(p)
+		} else if a == "open-selected" {
+			h.openSelected()
+		} else if !h.systemAction(a) && !h.appAction(a) {
+			h.state.Act(a)
+			if a == "app:Registry Editor" {
+				h.requestRegistry()
+			}
+			if a == "app:Event Viewer" {
+				h.requestEvents()
+			}
+			if a == "app:Device Manager" {
+				h.requestDeviceInventory()
+			}
+			if a == "app:Task Manager" {
+				h.requestTasks()
+				pSetTimer.Call(hwnd, 4, 2000, 0)
+			}
+			if a == "panel:Quick" || a == "panel:Accessibility" {
+				h.requestAccessibility("")
+			}
+			if a == "panel:Quick" {
+				h.requestMedia("")
+				h.requestPowerMode("")
+			}
+			if a == "panel:Quick" || a == "panel:Wi-Fi" || a == "panel:Bluetooth" {
+				h.requestRadios(0, false)
+			}
+			if a == "panel:Wi-Fi" && h.state.Panel == "Wi-Fi" {
+				h.refreshWiFi()
+			}
+			if a == "panel:Bluetooth" && h.state.Panel == "Bluetooth" {
+				h.requestBluetooth()
+			}
+			if a == "panel:VPN" && h.state.Panel == "VPN" {
+				h.requestVPN("", "")
+			}
+			if a == "panel:Battery saver" && h.state.Panel == "Battery saver" {
+				h.requestPowerMode("")
+			}
+			if a == "panel:Audio" && h.state.Panel == "Audio" {
+				h.requestAudioDetails()
+				pSetTimer.Call(hwnd, 6, 2000, 0)
+			}
+			if a == "panel:Quick" && h.state.Panel == "Quick" {
+				h.requestBrightness(nil)
+			}
+			if a == "theme" || a == "motion" || a == "dock-autohide" || strings.HasPrefix(a, "tone:") || strings.HasPrefix(a, "accent:") || strings.HasPrefix(a, "pin:") || strings.HasPrefix(a, "dockpin:") || strings.HasPrefix(a, "quick-toggle:") || strings.HasPrefix(a, "quick-move:") || a == "sidebar:toggle" || a == "tabs:expand" || a == "tabs:collapse" {
+				if a != "sidebar:toggle" && a != "tabs:expand" && a != "tabs:collapse" {
+					h.refreshWindows()
+				}
+				h.savePreferences(a)
+			}
+		}
+	}
+	h.startAnimation(a)
+	h.redraw(hwnd)
+}

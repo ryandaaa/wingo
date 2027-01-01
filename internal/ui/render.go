@@ -831,7 +831,7 @@ func (c *canvas) contextMenu() {
 		width = max(width, c.measure(item.Label, 14, 400)+padding)
 	}
 	w := min(math.Ceil(width), 330., c.w-12)
-	visible := max(1, min(len(m.Items), int((c.h-24)/38)))
+	visible := model.ContextMenuVisibleRows(len(m.Items), c.h)
 	h := 12 + float64(visible)*38
 	x := max(6., min(m.X, c.w-w-6))
 	y := max(6., min(m.Y, c.h-h-6))
@@ -840,10 +840,14 @@ func (c *canvas) contextMenu() {
 	c.stroke(x, y, w, h, 16, c.p.Soft)
 	c.hit(rect, "noop", "Context menu")
 	limit := max(0, len(m.Items)-visible)
-	start := min(m.Scroll, limit)
+	start := max(0, min(m.Scroll, limit))
 	c.scrolls = append(c.scrolls, ScrollRegion{rect, "@menu", limit})
 	for i, v := range m.Items[start:min(len(m.Items), start+visible)] {
-		c.rowButton(model.Rect{X: x + 6, Y: y + 6 + float64(i)*38, W: w - 12, H: 36}, "menu:"+v.Action, v.Label, v.Icon, "")
+		fill := ""
+		if m.KeyIndex == start+i+1 {
+			fill = c.p.Soft
+		}
+		c.rowButton(model.Rect{X: x + 6, Y: y + 6 + float64(i)*38, W: w - 12, H: 36}, "menu:"+v.Action, v.Label, v.Icon, fill)
 	}
 }
 

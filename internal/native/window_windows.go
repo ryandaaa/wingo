@@ -278,6 +278,7 @@ type host struct {
 	checksumCancel                                       context.CancelFunc
 	checksumDiscard                                      bool
 	rightFileDrag                                        rightFileDrag
+	menuConsumedKey                                      uintptr
 	rightDropPlan                                        model.RightFileDrop
 	indexResult                                          chan indexBuildResult
 	indexRun                                             *indexJob
@@ -700,7 +701,7 @@ func Run(s *model.State) error {
 		if r == 0 {
 			break
 		}
-		if h.libraryKey(m) || h.noteKey(m) {
+		if h.filesContextKey(m) || h.libraryKey(m) || h.noteKey(m) {
 			continue
 		}
 		pTranslate.Call(uintptr(unsafe.Pointer(&m)))
