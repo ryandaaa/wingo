@@ -54,6 +54,18 @@ func (s *State) Context(action string, x, y float64) {
 			return
 		}
 		items = append(items, MenuItem{"Extract selected", "download", "archive:extract-selected"}, MenuItem{"Copy name", "copy", "archive:copy-name:" + name}, MenuItem{"Copy path in archive", "copy", "archive:copy-path:" + name})
+	case strings.HasPrefix(action, "external-folder:") && s.Window == "Files" && s.Explorer.Tab().Special == "Drives":
+		root := strings.TrimPrefix(action, "external-folder:")
+		for _, d := range s.Drives {
+			if d.Path != root {
+				continue
+			}
+			items = []MenuItem{{"Open", "folder-open", action}}
+			if s.Explorer.ReadOnly && d.EjectToken != "" {
+				items = append(items, MenuItem{"Safely eject device…", "external-link", "drive:eject:" + d.EjectToken})
+			}
+			break
+		}
 	case strings.HasPrefix(action, "recentfile:"):
 		if !s.CanOpenRecent(strings.TrimPrefix(action, "recentfile:")) {
 			return

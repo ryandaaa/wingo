@@ -81,6 +81,8 @@ func (h *host) requestDrives() {
 		return
 	}
 	h.state.DrivesLoading = true
+	h.ejectGeneration++
+	h.clearEjectCandidates()
 	h.state.DrivesError = ""
 	if h.driveResults == nil {
 		h.driveResults = make(chan drivesResult, 1)
@@ -96,6 +98,8 @@ func (h *host) finishDrives() {
 		h.state.DrivesLoaded = true
 		if r.err != nil {
 			h.state.DrivesError = r.err.Error()
+		} else {
+			h.requestEjectInventory()
 		}
 	default:
 	}

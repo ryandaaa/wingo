@@ -5,6 +5,7 @@ package native
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"unsafe"
@@ -228,6 +229,27 @@ func readRemovableInventory() (model.RemovableInventory, error) {
 		return inv, errors.New("system volume unavailable")
 	}
 	inv.SystemDrive = drive + `\`
+	// A portable WinGo may itself be running from a removable drive. Its
+	// executable and recovery code cannot be allowed to disappear mid-session.
+	exe, e := os.Executable()
+	if e != nil {
+		return inv, errors.New("running executable location unavailable")
+	}
+	exeDrive := strings.ToUpper(filepath.VolumeName(exe))
+	if len(exeDrive) != 2 || exeDrive[0] < 'A' || exeDrive[0] > 'Z' || exeDrive[1] != ':' {
+		return inv, errors.New("running executable volume unavailable")
+	}
+	if exeDrive != drive {
+		root := exeDrive + `\`
+		p, _ := windows.UTF16PtrFromString(root)
+		kind := windows.GetDriveType(p)
+		if kind == windows.DRIVE_FIXED || kind == windows.DRIVE_REMOVABLE {
+			inv.ProtectedDrives = append(inv.ProtectedDrives, root)
+		} else if kind != windows.DRIVE_REMOTE {
+			return inv, errors.New("running executable volume unavailable")
+		}
+	}
+
 	inv.Disks, e = observePhysicalDisks()
 	if e != nil {
 		return inv, e

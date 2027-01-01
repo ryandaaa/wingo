@@ -45,7 +45,7 @@ func (h *host) statusToastPaused() bool {
 	return h.statusToastPersistent() || strings.HasPrefix(h.state.Hover, "toast:")
 }
 func (h *host) statusToastPersistent() bool {
-	return h.state.Packing || h.state.FileJob.Active || h.liveFileBusy || h.importBusy || h.recycleRestoreBusy || model.PersistentStatusToast(h.state.Status)
+	return h.state.Packing || h.state.FileJob.Active || h.liveFileBusy || h.importBusy || h.recycleRestoreBusy || h.ejectRequestBusy || model.PersistentStatusToast(h.state.Status)
 }
 func (h *host) tickStatusToast() {
 	before := h.state.Status

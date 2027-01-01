@@ -184,6 +184,11 @@ type host struct {
 	runCompletionPending                                 *runCompletionRequest
 	runCompletionResults                                 chan runCompletionResult
 	runCompletionBusy, runCompletionLimited              bool
+	ejectGeneration                                      uint64
+	ejectScanBusy, ejectRequestBusy                      bool
+	ejectScanResults                                     chan ejectScanResult
+	ejectResults                                         chan string
+	ejectCandidates                                      map[string]model.EjectCandidate
 	startFocusAcquiring                                  bool
 	panelScrollDrag                                      panelScrollDrag
 	panelScrollUntil                                     time.Time

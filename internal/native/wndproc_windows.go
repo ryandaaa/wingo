@@ -181,6 +181,11 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			return 0
 		}
 	case 0x0010:
+		if h.ejectRequestBusy {
+			h.state.Status = "Wait for Windows to finish safe eject"
+			h.redraw(hwnd)
+			return 0
+		}
 		if h.state.Capture.Recording.Active {
 			h.stopRecording()
 			return 0
@@ -1521,6 +1526,14 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		return 0
 	case 0x8015:
 		h.applyBrightness()
+		h.redraw(hwnd)
+		return 0
+	case 0x8072:
+		h.finishEjectInventory()
+		h.redraw(hwnd)
+		return 0
+	case 0x8073:
+		h.finishDeviceEject()
 		h.redraw(hwnd)
 		return 0
 	case 0x8071:

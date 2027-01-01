@@ -43,6 +43,7 @@ func TestEjectCandidateRefusesAmbiguity(t *testing.T) {
 	}
 	for _, modify := range []func(*RemovableInventory){
 		func(i *RemovableInventory) { i.Volumes[1].Disks = []uint32{0, 1} },
+		func(i *RemovableInventory) { i.ProtectedDrives = []string{`E:\`} },
 		func(i *RemovableInventory) { i.Disks[1].Chain[1].Service = "USBHUB3" },
 		func(i *RemovableInventory) { i.Disks[1].Chain[1].Service = "usbccgp" },
 		func(i *RemovableInventory) { i.Disks[1].Chain[1].Capabilities |= dockDeviceCap },
@@ -55,5 +56,34 @@ func TestEjectCandidateRefusesAmbiguity(t *testing.T) {
 		if c, _ := PlanEjectCandidates(i); len(c) != 0 {
 			t.Fatal("unsafe candidate selected", c)
 		}
+	}
+}
+
+func TestEjectRevalidationAndMenu(t *testing.T) {
+	i := ejectFixture()
+	candidates, ok := PlanEjectCandidates(i)
+	if !ok || len(candidates) != 1 {
+		t.Fatal(candidates)
+	}
+	c := candidates[0]
+	if got, ok := RevalidateEjectCandidate(c, i); !ok || got.Token != c.Token {
+		t.Fatal("exact candidate refused")
+	}
+	i.Volumes[1].VolumeID = "replacement"
+	if _, ok := RevalidateEjectCandidate(c, i); ok {
+		t.Fatal("letter reassignment accepted")
+	}
+	s := New(t.TempDir())
+	s.Window = "Files"
+	s.Explorer.ReadOnly = true
+	s.Explorer.ShowDrives()
+	s.Drives = []Drive{{Path: `C:\`, Kind: "Local disk"}, {Path: `E:\`, Kind: "Removable drive", EjectToken: c.Token}}
+	s.Context(`external-folder:E:\`, 0, 0)
+	if len(s.Menu.Items) != 2 || s.Menu.Items[1].Action != "drive:eject:"+c.Token {
+		t.Fatal("verified candidate missing from menu", s.Menu.Items)
+	}
+	s.Context(`external-folder:C:\`, 0, 0)
+	if len(s.Menu.Items) != 1 {
+		t.Fatal("system disk eject offered", s.Menu.Items)
 	}
 }

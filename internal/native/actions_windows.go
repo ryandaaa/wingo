@@ -167,6 +167,9 @@ func (h *host) systemAction(a string) bool {
 	if h.packAction(a) {
 		return true
 	}
+	if h.ejectDeviceAction(a) {
+		return true
+	}
 	if h.runAction(a) || h.shortcutAction(a) || h.workspaceAction(a) || h.jumpAction(a) || h.emojiAction(a) {
 		return true
 	}

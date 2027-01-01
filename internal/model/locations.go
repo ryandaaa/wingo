@@ -4,6 +4,7 @@ type Drive struct {
 	Path, Label, Kind   string
 	Capacity, Available uint64
 	SpaceKnown          bool
+	EjectToken          string
 }
 type Place struct {
 	Name, Icon, Path string

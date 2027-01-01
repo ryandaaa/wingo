@@ -27,10 +27,11 @@ type MountedVolume struct {
 	Disks           []uint32
 }
 type RemovableInventory struct {
-	Complete    bool
-	SystemDrive string
-	Disks       []PhysicalDisk
-	Volumes     []MountedVolume
+	Complete        bool
+	SystemDrive     string
+	ProtectedDrives []string // e.g. current portable executable volume
+	Disks           []PhysicalDisk
+	Volumes         []MountedVolume
 }
 type EjectCandidate struct {
 	Token, DeviceID, Name string
@@ -139,6 +140,13 @@ func PlanEjectCandidates(inv RemovableInventory) ([]EjectCandidate, bool) {
 		disks[d.Number] = d
 	}
 	system := map[uint32]bool{}
+	protected := map[string]bool{inv.SystemDrive: true}
+	for _, root := range inv.ProtectedDrives {
+		if !validDriveRoot(root) {
+			return nil, false
+		}
+		protected[root] = true
+	}
 	driveSeen := map[string]bool{}
 	for _, v := range inv.Volumes {
 		if !validDriveRoot(v.Drive) || driveSeen[v.Drive] || v.VolumeID == "" || len(v.VolumeID) > 128 || strings.ContainsAny(v.VolumeID, "\x00\r\n") || len(v.Disks) == 0 || len(v.Disks) > 128 {
@@ -149,9 +157,14 @@ func PlanEjectCandidates(inv RemovableInventory) ([]EjectCandidate, bool) {
 			if _, ok := disks[k]; !ok {
 				return nil, false
 			}
-			if v.Drive == inv.SystemDrive {
+			if protected[v.Drive] {
 				system[k] = true
 			}
+		}
+	}
+	for root := range protected {
+		if !driveSeen[root] {
+			return nil, false
 		}
 	}
 	if len(system) == 0 {
@@ -230,4 +243,33 @@ func PlanEjectCandidates(inv RemovableInventory) ([]EjectCandidate, bool) {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Drives[0] < out[j].Drives[0] })
 	return out, true
+}
+
+// Match only the full token from a newly complete inventory, never an old
+// drive letter, device number, or caller-supplied PnP instance ID.
+func RevalidateEjectCandidate(expected EjectCandidate, inv RemovableInventory) (EjectCandidate, bool) {
+	if expected.Token == "" || expected.DeviceID == "" {
+		return EjectCandidate{}, false
+	}
+	candidates, complete := PlanEjectCandidates(inv)
+	if !complete {
+		return EjectCandidate{}, false
+	}
+	for _, c := range candidates {
+		if c.Token == expected.Token && c.DeviceID == expected.DeviceID {
+			return c, true
+		}
+	}
+	return EjectCandidate{}, false
+}
+
+func EjectNodeStillEligible(n RemovableNode) bool {
+	if RemovableBoundary(n) || !n.CapabilitiesKnown || n.Capabilities&removableCap == 0 || n.Capabilities&(dockDeviceCap|surpriseRemovalCap) != 0 {
+		return false
+	}
+	switch strings.ToLower(n.Service) {
+	case "disk", "usbstor", "uaspstor", "sdstor":
+		return true
+	}
+	return false
 }
