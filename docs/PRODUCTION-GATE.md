@@ -29,3 +29,6 @@ The laptop's actual feature state must be checked. Do not enable an optional fea
 
 ## Performance baseline
 On same physical laptop, AC/power plan, scaling/display, wallpaper and foreground apps held constant. Run after 30–60s settling, sample 60–120s once/sec, repeat three times. Compare stock Explorer only vs guarded WinGo; Overlay separately. Report process counts, private memory, working-set memory, mean/P95 CPU normalized to logical CPUs, shell companions separately; DWM is shared OS compositor. Re-run under identical Start/Alt+Tab/Files/Notes workload. Cloud renderer timings are useful regressions, not laptop FPS or system usage. Never assume a faster app merely from lower RSS/working set.
+
+## Staging experimental milestones
+CP148+ adds explicit one-display side-by-side UI handoff with a stable guardian (physical handoff pending). CP151 adds an optional ordinary-user legacy tray compatibility host with deliberately unverified senders; authentication of the live destination is not authentication of the sender. Tray host identity and teardown are independent recovery checks. Prototype/CI fixtures do not prove arbitrary third-party apps or physical Explorer-free takeover; no production registration.

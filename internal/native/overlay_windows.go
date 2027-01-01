@@ -31,6 +31,13 @@ func sameSession(pid uint32) bool {
 	return windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &a) == nil && windows.ProcessIdToSessionId(pid, &b) == nil && a == b
 }
 func requireStockExplorer() (uint32, windowProcessIdentity, error) {
+	if stageTraySessionActive() {
+		obs := stageAwareStockTray()
+		if obs.State == stockTrayIdentityPresent {
+			return obs.PID, obs.Identity, nil
+		}
+		return 0, windowProcessIdentity{}, errors.New("Verified stock Explorer shell unavailable")
+	}
 	shell := uintptr(windows.GetShellWindow())
 	tray, pid := stockShellSnapshot()
 	if shell == 0 || tray == 0 || pid == 0 || !sameSession(pid) {
@@ -99,11 +106,15 @@ func RunBrutalGuardedAll(dark bool) error { return runOverlayMode(0, dark, true,
 func RunBrutalWithGestures(index int, dark, registryGuarded bool) error {
 	return runOverlayMode(index, dark, true, false, registryGuarded, true)
 }
+func RunStagingTray(dark, gestures bool) error {
+	return runOverlayMode(0, dark, true, false, true, gestures, true, true)
+}
 func RunStaging(dark, gestures bool) error {
 	return runOverlayMode(0, dark, true, false, true, gestures, true)
 }
 func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bool, stagingOpt ...bool) (result error) {
-	staging := len(stagingOpt) == 1 && stagingOpt[0]
+	staging := len(stagingOpt) >= 1 && stagingOpt[0]
+	trayCompat := staging && len(stagingOpt) == 2 && stagingOpt[1]
 	if staging && (!brutal || all || !registryGuarded || index != 0) {
 		return errors.New("Staging requires single-display guarded temporary shell")
 	}
@@ -132,7 +143,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			return e
 		}
 	}
-	if brutal && !askBrutalConsent(registryGuarded, gestureOpt, all, staging) {
+	if brutal && !askBrutalConsent(registryGuarded, gestureOpt, all, staging, trayCompat) {
 		return nil
 	}
 	sessionLock, err := overlayMutex("ShellSession", "current-session")
@@ -203,11 +214,12 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	activeExe := exe
 	stageHash := ""
 	if staging {
-		stage, err = newStagingSupervisor(exe, stopName, pid, self.Started, shellPID, shellID.Started)
+		stage, err = newStagingSupervisor(exe, stopName, pid, self.Started, shellPID, shellID.Started, trayCompat)
 		if err != nil {
 			return err
 		}
 		defer stage.close()
+		setStageTraySession(stage.Session)
 		stageHash, err = stageFileHash(exe)
 		if err != nil {
 			return err
@@ -223,9 +235,16 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	var surfaceRefs []model.SurfaceProcessRef
 	var workLease topBarWorkLeaseSet
 	var surfaceHandles []windows.Handle
+	var trayHandle windows.Handle
+	var trayDone chan error
+	var trayActivated windows.Handle
+	var trayActivatedName string
 	defer func() {
 		for _, h := range surfaceHandles {
 			windows.CloseHandle(h)
+		}
+		if trayHandle != 0 {
+			windows.CloseHandle(trayHandle)
 		}
 	}()
 	watchConsumed := false
@@ -316,6 +335,13 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 						result = fmt.Errorf("%v; %w", result, e)
 					}
 				}
+				if trayHandle != 0 {
+					if status, e := windows.WaitForSingleObject(trayHandle, 3500); e != nil || status != windows.WAIT_OBJECT_0 {
+						if result == nil {
+							result = errors.New("Experimental tray host exit not confirmed")
+						}
+					}
+				}
 				// Supervisor duplicates recovery of the session-only flag
 				// if the independent watchdog closed unexpectedly.
 				if metricsOK {
@@ -393,6 +419,11 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			}
 			surfaceRefs = append(surfaceRefs, ref)
 			surfaceHandles = append(surfaceHandles, handle)
+			if trayCompat && mode == "-dock" {
+				if e = stageWrite(stageTrayDockFile(stage.Session), trayHostRef{Ref: ref, Generation: stage.Generation, SHA256: stageHash}); e != nil {
+					return e
+				}
+			}
 			if stage != nil && stage.Generation > 1 {
 				// Announce every newly verified child before waiting on its GUI.
 				if e = stageWrite(filepath.Join(stage.Session.Dir, "booting.json"), surfaceRefs); e != nil {
@@ -441,6 +472,56 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		// Fail open; stock Explorer is untouched.
 		return <-exits
 	}
+	// The optional ordinary-user tray host is a pinned third process,
+	// independent of replaceable dock/desktop generations. It has no
+	// Shell_TrayWnd until the recovery arm and verified Explorer absence.
+	if trayCompat {
+		if !ordinaryTrayToken(windows.GetCurrentProcessToken()) {
+			return errors.New("Experimental tray requires the normal medium user")
+		}
+		name, ready, e := newOverlayEvent()
+		if e != nil {
+			return e
+		}
+		defer windows.CloseHandle(ready)
+		trayActivatedName, trayActivated, e = newOverlayEvent()
+		if e != nil {
+			return e
+		}
+		defer windows.CloseHandle(trayActivated)
+		cmd := exec.Command(exe, "-staging-tray-host", "-staging-session", stage.Session.Dir, "-overlay-ready", name, "-brutal-arm", armName, "-staging-tray-activated", trayActivatedName)
+		if e = cmd.Start(); e != nil {
+			return e
+		}
+		trayDone = make(chan error, 1)
+		go func() { trayDone <- cmd.Wait() }()
+		p := uint32(cmd.Process.Pid)
+		identity := processWindowIdentity(p)
+		ref := model.SurfaceProcessRef{Role: "tray", PID: p, Started: identity.Started}
+		trayHandle, e = openShellSurfacePath(ref, pid, self.Started, exe)
+		if e != nil {
+			return e
+		}
+		if e = stageWrite(stageTrayHostFile(stage.Session), trayHostRef{Ref: ref, Generation: 1, SHA256: stageHash}); e != nil {
+			return e
+		}
+		until := time.Now().Add(5 * time.Second)
+		for !eventIsSet(ready) {
+			if eventIsSet(stopEvent) || time.Now().After(until) {
+				return errors.New("Experimental tray host preflight timed out")
+			}
+			select {
+			case e := <-trayDone:
+				if e == nil {
+					e = errors.New("Experimental tray host closed")
+				}
+				return e
+			case <-exits:
+				return errors.New("Initial shell surface closed")
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+	}
 	// Both surfaces and emergency hotkeys are ready. Start an independent
 	// watchdog and wait for verified readiness before touching Explorer.
 	watchName, watchReady, e := newOverlayEvent()
@@ -484,6 +565,11 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			case e := <-exits:
 				if e == nil {
 					e = errors.New("WinGo surface closed")
+				}
+				return e
+			case e := <-trayDone:
+				if e == nil {
+					e = errors.New("Experimental tray host closed")
 				}
 				return e
 			case e := <-watchDone:
@@ -637,6 +723,11 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			return e
 		}
 	}
+	if trayCompat {
+		if e = waitForReady(trayActivated, 5*time.Second); e != nil {
+			return e
+		}
+	}
 	if stage == nil {
 		select {
 		case e := <-exits:
@@ -655,6 +746,11 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		select {
 		case e := <-exits:
 			return e
+		case e := <-trayDone:
+			if e == nil {
+				e = errors.New("Experimental tray host closed")
+			}
+			return e
 		case e := <-watchDone:
 			watchConsumed = true
 			return e
@@ -672,7 +768,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			}
 			candidate, e := stage.Session.candidate(request.SHA256)
 			if e == nil {
-				e = stageProbe(candidate)
+				e = stageProbe(candidate, trayCompat)
 			}
 			if e != nil {
 				go ReportStartupError(e)
@@ -836,6 +932,7 @@ func openOverlayChildGuard(s *model.State) (overlayChildGuard, error) {
 			return overlayChildGuard{}, errors.New("staging child session mismatch")
 		}
 		expected = st.BaseExe
+		setStageTraySession(st)
 		if s.StagingReplacement {
 			candidate, e := st.candidate(s.StagingSHA)
 			if e != nil || !stageSamePath(candidate, exe) || !brutalArmed(s) || !stockShellAbsent() {

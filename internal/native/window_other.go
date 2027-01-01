@@ -47,3 +47,8 @@ func RunBrutalGuardedAll(bool) error { return errors.New("WinGo temporary shell 
 
 func RunStaging(bool, bool) error      { return errors.New("WinGo staging runs on Windows only") }
 func ApplyStagingUpdate(...bool) error { return errors.New("WinGo staging runs on Windows only") }
+
+func RunStagingTray(bool, bool) error { return errors.New("WinGo tray staging runs on Windows only") }
+func RunLegacyTrayHost(string, string, string, string) error {
+	return errors.New("WinGo tray host runs on Windows only")
+}

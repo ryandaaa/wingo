@@ -55,6 +55,9 @@ type DeviceState struct {
 	Available                                 bool
 }
 type State struct {
+	LegacyTrayEnabled                                                                                         bool
+	LegacyTrayItems                                                                                           []LegacyTrayItem
+	LegacyTrayScroll                                                                                          int
 	RenameTarget                                                                                              string
 	FilesSidebarWidth                                                                                         float64
 	FilesSidebarHidden                                                                                        bool

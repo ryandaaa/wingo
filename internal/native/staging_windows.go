@@ -25,6 +25,7 @@ const stageIncoming = "Staging-Incoming"
 
 type stagingSession struct {
 	Protocol     int    `json:"protocol"`
+	TrayCompat   bool   `json:"tray_compat,omitempty"`
 	Parent       uint32 `json:"parent"`
 	Started      uint64 `json:"started"`
 	Root         string `json:"root"`
@@ -134,13 +135,13 @@ func (s stagingSession) candidate(hash string) (string, error) {
 	}
 	return path, nil
 }
-func newStagingSupervisor(exe, stop string, pid uint32, started uint64, shellPID uint32, shellStarted uint64) (*stagingSupervisor, error) {
+func newStagingSupervisor(exe, stop string, pid uint32, started uint64, shellPID uint32, shellStarted uint64, trayOpt ...bool) (*stagingSupervisor, error) {
 	root := filepath.Dir(exe)
 	dir, e := os.MkdirTemp(root, ".wingo-stage-")
 	if e != nil {
 		return nil, e
 	}
-	s := stagingSession{Protocol: model.StagingProtocol, Parent: pid, Started: started, Root: root, Dir: dir, BaseExe: exe, Stop: stop, ShellPID: shellPID, ShellStarted: shellStarted}
+	s := stagingSession{Protocol: model.StagingProtocol, TrayCompat: len(trayOpt) == 1 && trayOpt[0], Parent: pid, Started: started, Root: root, Dir: dir, BaseExe: exe, Stop: stop, ShellPID: shellPID, ShellStarted: shellStarted}
 	g := &stagingSupervisor{Session: s, Generation: 1}
 	if e = g.nextStop(); e != nil {
 		os.RemoveAll(dir)
@@ -187,12 +188,20 @@ func readStagingSession(dir string) (stagingSession, error) {
 	}
 	return s, nil
 }
-func stageProbe(path string) error {
+func stageProbe(path string, trayOpt ...bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	out, e := exec.CommandContext(ctx, path, "-staging-probe").Output()
 	if e != nil || strings.TrimSpace(string(out)) != fmt.Sprintf("WINGO_STAGING_PROTOCOL=%d", model.StagingProtocol) {
 		return errors.New("candidate does not support this staging supervisor protocol")
+	}
+	if len(trayOpt) == 1 && trayOpt[0] {
+		ctx2, cancel2 := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel2()
+		out, e := exec.CommandContext(ctx2, path, "-staging-tray-probe").Output()
+		if e != nil || strings.TrimSpace(string(out)) != "WINGO_STAGING_TRAY_PROTOCOL=1" {
+			return errors.New("Candidate does not support the pinned experimental tray host")
+		}
 	}
 	return nil
 }
@@ -283,7 +292,7 @@ func ApplyStagingUpdate(restartOnly ...bool) error {
 	if _, e = s.candidate(hash); e != nil {
 		return e
 	}
-	if e = stageProbe(path); e != nil {
+	if e = stageProbe(path, s.TrayCompat); e != nil {
 		return e
 	}
 	req := filepath.Join(s.Dir, "request.json")

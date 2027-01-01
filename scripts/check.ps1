@@ -21,6 +21,12 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     $stageProbeOut=Join-Path $PWD 'dist/staging-probe.txt'
     $stageProbeProcess=Start-Process -FilePath (Join-Path $PWD 'dist/WinGo.exe') -ArgumentList '-staging-probe' -PassThru -RedirectStandardOutput $stageProbeOut
     if (!$stageProbeProcess.WaitForExit(5000) -or $stageProbeProcess.ExitCode -ne 0 -or (Get-Content $stageProbeOut -Raw).Trim() -ne 'WINGO_STAGING_PROTOCOL=1') { throw 'Staging probe failed' }
+    $trayProbeOut=Join-Path $PWD 'dist/staging-tray-probe.txt'
+    $trayProbeProcess=Start-Process -FilePath (Join-Path $PWD 'dist/WinGo.exe') -ArgumentList '-staging-tray-probe' -PassThru -RedirectStandardOutput $trayProbeOut
+    if (!$trayProbeProcess.WaitForExit(5000) -or $trayProbeProcess.ExitCode -ne 0 -or (Get-Content $trayProbeOut -Raw).Trim() -ne 'WINGO_STAGING_TRAY_PROTOCOL=1') { throw 'Staging tray probe failed' }
+    go test -v -count=1 -timeout 20s ./internal/native -run '^TestLegacyTray(NativeCopyDataFixture|PipeKernelIdentityFixture|SnapshotValidatesBoundedBitmapAndHost)$'
+    if ($LASTEXITCODE -ne 0) { throw 'Tray transport fixture failed' }
+
     $captionOut=Join-Path $PWD 'dist/caption-diagnostic-smoke.txt'
     & (Join-Path $PSScriptRoot 'Check-Caption.ps1') -SampleCount 1 -IntervalMs 0 -OutputFile $captionOut
     if (!(Test-Path $captionOut) -or @(Get-Content $captionOut).Count -lt 2) { throw 'Caption diagnostic smoke failed' }

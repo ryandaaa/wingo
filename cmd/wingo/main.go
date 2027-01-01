@@ -30,6 +30,10 @@ func main() {
 	brutalAll := flag.Bool("brutal-all-guarded", false, "experimental separately confirmed all-display temporary shell (2-4 displays, no gestures)")
 	brutalGuarded := flag.Bool("brutal-guarded", false, "experimental WinRust-style temporary AutoRestartShell lease with UAC and durable restore")
 	stagingGuarded := flag.Bool("staging-guarded", false, "experimental single-display, side-by-side updatable temporary shell")
+	stagingTrayGuarded := flag.Bool("staging-tray-guarded", false, "experimental staging with ordinary-user legacy notification icon host")
+	stagingTrayProbe := flag.Bool("staging-tray-probe", false, "internal tray staging protocol compatibility probe")
+	stagingTrayHost := flag.Bool("staging-tray-host", false, "internal supervised ordinary-user tray host process")
+	stagingTrayActivated := flag.String("staging-tray-activated", "", "internal tray activation readiness event")
 	stagingApply := flag.Bool("staging-apply", false, "explicitly apply checked hotfix from Staging-Incoming")
 	stagingRestart := flag.Bool("staging-restart", false, "explicitly restart the same staging build to test handoff")
 	stagingProbe := flag.Bool("staging-probe", false, "internal staging protocol compatibility probe")
@@ -87,6 +91,27 @@ func main() {
 	disk := flag.Bool("disk", false, "open independent read-only Disk usage")
 	sandbox := flag.Bool("sandbox", false, "use temporary sample files instead of the real home folder")
 	flag.Parse()
+	if *stagingTrayProbe {
+		if len(os.Args) != 2 {
+			os.Exit(2)
+		}
+		fmt.Println("WINGO_STAGING_TRAY_PROTOCOL=1")
+		return
+	}
+	if *stagingTrayHost {
+		if *stagingSession == "" || *ready == "" || *brutalArm == "" || *stagingTrayActivated == "" || len(os.Args) != 10 {
+			os.Exit(2)
+		}
+		if err := native.RunLegacyTrayHost(*stagingSession, *ready, *brutalArm, *stagingTrayActivated); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if *stagingTrayActivated != "" {
+		os.Exit(2)
+	}
+
 	if *stagingProbe {
 		if len(os.Args) != 2 {
 			os.Exit(2)
@@ -139,7 +164,7 @@ func main() {
 		}
 		return
 	}
-	if *gestures && !(*brutal || *brutalGuarded || *stagingGuarded) {
+	if *gestures && !(*brutal || *brutalGuarded || *stagingGuarded || *stagingTrayGuarded) {
 		os.Exit(2)
 	}
 	if *brutalTouchpadReady != "" && !(*brutalWatch || (*overlayBrutal && *dock && !*monitorMulti)) {
@@ -223,7 +248,7 @@ func main() {
 		return
 	}
 	count := 0
-	for _, v := range []bool{*files, *studio, *dock, *overlay, *overlayAll, *brutal, *brutalGuarded, *brutalAll, *stagingGuarded, *brutalWatch, *desktop, *tasks, *devices, *events, *registryViewer, *disk, *clipboard, *capture, *calc, *photos || *photo != "", *notes || *note != "", *archives || *archive != ""} {
+	for _, v := range []bool{*files, *studio, *dock, *overlay, *overlayAll, *brutal, *brutalGuarded, *brutalAll, *stagingGuarded, *stagingTrayGuarded, *brutalWatch, *desktop, *tasks, *devices, *events, *registryViewer, *disk, *clipboard, *capture, *calc, *photos || *photo != "", *notes || *note != "", *archives || *archive != ""} {
 		if v {
 			count++
 		}
@@ -251,7 +276,7 @@ func main() {
 		}
 		return
 	}
-	if *overlay || *overlayAll || *brutal || *brutalGuarded || *brutalAll || *stagingGuarded {
+	if *overlay || *overlayAll || *brutal || *brutalGuarded || *brutalAll || *stagingGuarded || *stagingTrayGuarded {
 		if *brutalTopBarHidden != "" || *monitorMulti || *monitorPrimary || *windowMonitor != "" || *monitorDevice != "" || *overlayBrutal || *brutalArm != "" || *brutalBeat != "" || *brutalTransition != "" || *brutalRunReady != "" || *brutalShellPID != 0 || *brutalShellStarted != 0 {
 			os.Exit(2)
 		}
@@ -260,7 +285,12 @@ func main() {
 			os.Exit(2)
 		}
 		var err error
-		if *stagingGuarded {
+		if *stagingTrayGuarded {
+			if *monitor != 0 || *stagingSession != "" {
+				os.Exit(2)
+			}
+			err = native.RunStagingTray(*dark, *gestures)
+		} else if *stagingGuarded {
 			if *monitor != 0 || *stagingSession != "" {
 				os.Exit(2)
 			}

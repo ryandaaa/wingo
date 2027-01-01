@@ -57,6 +57,8 @@ if args.brutal:
     launchers["Mode Brutal (WinRust Style, experimental three fingers).cmd"]="-brutal-guarded -gestures"
     launchers["Start WinGo Staging.cmd"]="-staging-guarded"
     launchers["Start WinGo Staging (experimental three fingers).cmd"]="-staging-guarded -gestures"
+    launchers["Start WinGo Staging (experimental tray).cmd"]="-staging-tray-guarded"
+    launchers["Start WinGo Staging (experimental tray and three fingers).cmd"]="-staging-tray-guarded -gestures"
     launchers["Apply Staging Update.cmd"]="-staging-apply"
     launchers["Restart Staging Shell.cmd"]="-staging-restart"
 readme=f"""WinGo Bloom — Preview 6 (Windows 10/11 x64)

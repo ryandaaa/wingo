@@ -470,6 +470,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		}
 		x, y := coords(lp)
 		a := h.frame.HitAt(x, y)
+		if h.legacyTrayClick(a, traySecondary, x, y) {
+			h.redraw(hwnd)
+			return 0
+		}
 		if a == "" && h.state.DesktopLayer() && h.state.Window == "" && h.state.Panel == "" {
 			a = "desktop:background"
 		}
@@ -507,6 +511,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		x, y := coords(lp)
 		a := h.frame.HitAt(x, y)
 		if !model.ClickReleaseMatches(armed, down, a) {
+			h.redraw(hwnd)
+			return 0
+		}
+		if h.legacyTrayClick(a, trayPrimary, x, y) {
 			h.redraw(hwnd)
 			return 0
 		}
@@ -713,7 +721,9 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 						return 0
 					}
 					delta := -int(int16(wp>>16)) / 40
-					if r.Path == "@menu" {
+					if r.Path == "@legacy-tray" {
+						h.state.LegacyTrayScroll = max(0, min(r.Limit, h.state.LegacyTrayScroll+delta/3))
+					} else if r.Path == "@menu" {
 						h.state.Menu.Scroll = max(0, min(r.Limit, h.state.Menu.Scroll+delta))
 					} else if r.Path == "@clip" {
 						h.state.ClipHistory.Scroll = max(0, min(r.Limit, h.state.ClipHistory.Scroll+delta))
@@ -1590,6 +1600,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.finishEjectInventory()
 		h.redraw(hwnd)
 		return 0
+	case 0x8099:
+		h.finishLegacyTray()
+		h.redraw(hwnd)
+		return 0
 	case 0x8076: // minimize start/end; coalesced caption settling scan
 		h.hideMinimizedCaptionStubs()
 		h.scheduleWindowRefresh(120)
@@ -1768,6 +1782,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 				h.requestBrightness(nil)
 			}
 			h.watchPreferences()
+			h.watchLegacyTray()
 			h.ensureDockAutoHide()
 			h.recentTick()
 			return 0

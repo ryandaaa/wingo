@@ -59,8 +59,11 @@ func askBrutalConsent(registryGuarded, gestureOpt, multi bool, stagingOpt ...boo
 	if multi {
 		text = "EXPERIMENTAL ALL-DISPLAY MODE: all active displays must be covered by WinGo. Any missing surface, heartbeat, work-area verification or display change returns the entire session to Windows. Three/four-finger takeover remains disabled. Use a spare machine or disposable account; physical multi-display behavior is not yet verified.\r\n\r\n" + text
 	}
-	if len(stagingOpt) == 1 && stagingOpt[0] {
+	if len(stagingOpt) >= 1 && stagingOpt[0] {
 		text = "EXPERIMENTAL STAGING: the supervisor and recovery watcher remain pinned. Only deliberate checked side-by-side updates replace the dock and desktop. A failed or timed-out handoff returns to Windows. No permanent sign-in shell is installed.\r\n\r\n" + text
+	}
+	if len(stagingOpt) == 2 && stagingOpt[1] {
+		text = "EXPERIMENTAL LEGACY TRAY: ordinary-user host only. The Windows notification-icon protocol cannot authenticate the message sender; another app in your session may spoof an icon. WinGo validates callback targets, does not relax elevation filters, and retires the host before Explorer recovery. Some apps or menus may not be compatible.\r\n\r\n" + text
 	}
 	body, _ := windows.UTF16PtrFromString(text)
 	// YES/NO, warning icon, second/default No, foreground.
@@ -169,21 +172,32 @@ func brutalSignalStop(s *model.State) error {
 	return windows.SetEvent(h)
 }
 func stockShellAbsent() bool {
+	if stageTraySessionActive() {
+		return stageAwareStockTray().State == stockTrayIdentityAbsent
+	}
 	tray, _ := stockShellSnapshot()
 	return windows.GetShellWindow() == 0 && tray == 0
 }
 
 // Recover only the verified Windows Explorer executable, as the same normal
 // user. Never write Winlogon, AutoRestartShell, startup entries or services.
+func recoveryExplorerReady() bool {
+	if stageTraySessionActive() {
+		obs := stageAwareStockTray()
+		return obs.State == stockTrayIdentityPresent && !obs.HostSeen
+	}
+	_, _, e := requireStockExplorer()
+	return e == nil
+}
 func restoreStockExplorer() error {
-	if _, _, e := requireStockExplorer(); e == nil {
+	if recoveryExplorerReady() {
 		return nil
 	}
 	lock, e := overlayMutex("ExplorerRecovery", "current-session")
 	if e != nil {
 		// Another recovery process already owns the attempt; wait for its result.
 		for i := 0; i < 45; i++ {
-			if _, _, e := requireStockExplorer(); e == nil {
+			if recoveryExplorerReady() {
 				return nil
 			}
 			time.Sleep(250 * time.Millisecond)
@@ -195,10 +209,10 @@ func restoreStockExplorer() error {
 	// spawn duplicates. Do not launch over a visible but unverified shell.
 	absent := false
 	for i := 0; i < 12; i++ {
-		if _, _, e := requireStockExplorer(); e == nil {
+		if recoveryExplorerReady() {
 			return nil
 		}
-		absent = stockShellAbsent()
+		absent = recoveryShellAbsent()
 		if absent && i >= 2 {
 			break
 		}
@@ -214,7 +228,7 @@ func restoreStockExplorer() error {
 	if f, e := os.Stat(path); e != nil || !f.Mode().IsRegular() {
 		return errors.New("Windows Explorer executable unavailable")
 	}
-	if _, _, e := requireStockExplorer(); e == nil {
+	if recoveryExplorerReady() {
 		return nil
 	}
 	cmd := exec.Command(path)
@@ -224,7 +238,7 @@ func restoreStockExplorer() error {
 	}
 	go cmd.Wait()
 	for i := 0; i < 48; i++ {
-		if _, _, e := requireStockExplorer(); e == nil {
+		if recoveryExplorerReady() {
 			return nil
 		}
 		time.Sleep(250 * time.Millisecond)
@@ -267,6 +281,7 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			return errors.New("Staging watchdog session mismatch")
 		}
 		stage = &ss
+		setStageTraySession(ss)
 	}
 	beatNames, e := parseBrutalBeatNames(beat, []string{ready, stop, arm, transition, topBarHiddenName}, gestureReadyName)
 	if e != nil {
@@ -312,6 +327,20 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			return e
 		}
 		surfaceHandles = append(surfaceHandles, handle)
+	}
+	var trayHandle windows.Handle
+	if stage != nil && stage.TrayCompat {
+		var ref trayHostRef
+		if e = stageRead(stageTrayHostFile(*stage), &ref); e != nil || ref.Ref.Role != "tray" || ref.Ref.PID == shellPID {
+			windows.CloseHandle(g.ready)
+			return errors.New("Experimental tray host identity unavailable")
+		}
+		trayHandle, e = openShellSurfacePath(ref.Ref, parent, started, stage.BaseExe)
+		if e != nil {
+			windows.CloseHandle(g.ready)
+			return e
+		}
+		defer windows.CloseHandle(trayHandle)
 	}
 	armHandle, e := openBrutalEvent(arm, windows.SYNCHRONIZE)
 	if e != nil {
@@ -444,6 +473,7 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	watch, _ := model.NewTemporaryShellFleetWatch(len(beatHandles), time.Now())
 	reason := ""
 	lastDisplayCheck := time.Time{}
+	var trayUnknownSince time.Time
 	var handoff model.StagingHandoff
 	generation := uint32(1)
 	for {
@@ -499,6 +529,11 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			}
 		}
 		waitHandles := append([]windows.Handle{g.parent, g.stop}, beatHandles...)
+		heartbeatEnd := uint32(len(waitHandles))
+		trayIndex := heartbeatEnd
+		if trayHandle != 0 {
+			waitHandles = append(waitHandles, trayHandle)
+		}
 		surfaceStart := uint32(len(waitHandles))
 		// Only an acknowledged, deadline-bounded handoff may omit the old
 		// process handles from the wait. Parent, global stop and topology
@@ -507,6 +542,10 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			waitHandles = append(waitHandles, surfaceHandles...)
 		}
 		status, e := windows.WaitForMultipleObjects(waitHandles, false, 750)
+		if e == nil && trayHandle != 0 && status == windows.WAIT_OBJECT_0+trayIndex {
+			reason = "Experimental tray host exited"
+			break
+		}
 		if e == nil && status >= windows.WAIT_OBJECT_0+surfaceStart && status < windows.WAIT_OBJECT_0+uint32(len(waitHandles)) {
 			reason = "WinGo desktop or top bar exited"
 			break
@@ -531,13 +570,27 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			setMinimizedHidden(true)
 		}
 		heartbeatIndex := -1
-		if status >= windows.WAIT_OBJECT_0+2 && status < windows.WAIT_OBJECT_0+surfaceStart {
+		if status >= windows.WAIT_OBJECT_0+2 && status < windows.WAIT_OBJECT_0+heartbeatEnd {
 			heartbeatIndex = int(status - windows.WAIT_OBJECT_0 - 2)
 			_ = windows.ResetEvent(beatHandles[heartbeatIndex])
 		}
 		// A briefly missing shell window before the original process actually
 		// exits must not be mistaken for a restarted Explorer.
 		absent := eventIsSet(original) && stockShellAbsent()
+		if trayHandle != 0 && eventIsSet(original) {
+			observed := stageAwareStockTray()
+			if observed.State == stockTrayIdentityUnknown {
+				if trayUnknownSince.IsZero() {
+					trayUnknownSince = time.Now()
+				}
+				if time.Since(trayUnknownSince) > 1500*time.Millisecond {
+					reason = "Experimental tray shell identity became unknown; returning to Windows"
+					break
+				}
+			} else {
+				trayUnknownSince = time.Time{}
+			}
+		}
 		if absent && status != windows.WAIT_OBJECT_0 && status != windows.WAIT_OBJECT_0+1 {
 			alwaysVisible = !eventIsSet(topBarHidden)
 			if workApplied && workMode == alwaysVisible && displayCheckDue && !workLease.matches(alwaysVisible) {
@@ -604,6 +657,13 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		}
 	}
 	barrierError := waitShellSurfacesGone(surfaceHandles, 3500)
+	if trayHandle != 0 {
+		if status, e := windows.WaitForSingleObject(trayHandle, 3500); e != nil || status != windows.WAIT_OBJECT_0 {
+			if barrierError == nil {
+				barrierError = errors.New("Experimental tray host exit not confirmed")
+			}
+		}
+	}
 	if stage != nil && handoff.Active() {
 		// New children may exist before the complete manifest is published.
 		// Their global stop and parent guard are still active. Observe any

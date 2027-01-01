@@ -247,6 +247,10 @@ func (c *canvas) compactInboxNotices(r model.Rect, notices []model.Notice, windo
 }
 func (c *canvas) tray() {
 	if c.s.Panel == "Tray" {
+		if c.s.LegacyTrayEnabled && c.s.NativeMode && c.s.UsesTopBar() {
+			c.legacyTray()
+			return
+		}
 		height := 64.
 		if c.s.NativeMode {
 			height = 136

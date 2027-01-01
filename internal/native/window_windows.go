@@ -236,6 +236,7 @@ type host struct {
 	globalWindows                                        []windowApp
 	globalDiscovery                                      bool
 	windowDiscovery                                      windowDiscovery
+	legacyTrayDock                                       legacyTrayDock
 	fullscreenGate                                       model.FullscreenGate
 	fullscreenForegroundHWND                             uintptr
 	fullscreenSampleHWND                                 uintptr
@@ -380,6 +381,16 @@ func Run(s *model.State) error {
 	}
 	defer e.Close()
 	h := &host{engine: e, state: s, dirty: true, dockMonitor: chosen}
+	if s.StagingSession != "" && s.IndependentDock() {
+		st, e := readStagingSession(s.StagingSession)
+		if e != nil {
+			return e
+		}
+		if st.TrayCompat {
+			h.legacyTrayDock.session = &st
+			h.state.LegacyTrayEnabled = true
+		}
+	}
 	if s.StagingReplacement {
 		st, e := readStagingSession(s.StagingSession)
 		if e != nil {
@@ -705,6 +716,7 @@ func (h *host) refreshDevice() {
 	}
 }
 func (h *host) redraw(hwnd uintptr) {
+	h.watchLegacyTray()
 	h.syncStatusToast()
 	h.syncQuickConnectivity(false)
 	h.recentTick()
