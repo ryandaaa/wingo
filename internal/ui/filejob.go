@@ -33,7 +33,11 @@ func (c *canvas) fileJob(r model.Rect) float64 {
 			c.rr(r.X+12, r.Y+56, width*fraction, 6, 3, c.p.Primary)
 		}
 	} else if v.Active {
-		c.txt("Waiting for Windows…", r.X+12, r.Y+62, 11, 400, c.p.Sub)
+		status := "Waiting for Windows…"
+		if v.Op == "batch-rename" {
+			status = "Checking source and destination names…"
+		}
+		c.txt(c.ellipsis(status, r.W-24, 11, 400), r.X+12, r.Y+62, 11, 400, c.p.Sub)
 	} else if v.Error != "" && v.Tracking {
 		c.txt(c.ellipsis(v.Error, r.W-24, 11, 400), r.X+12, r.Y+62, 11, 400, c.p.Sub)
 	}

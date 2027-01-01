@@ -234,7 +234,7 @@ func (c *canvas) explorer() {
 			q := model.Rect{X: wx + 108 + float64(i)*39, Y: wy, W: 38, H: 40}
 			// Paste may use an external Windows clipboard. Other actions
 			// have no target until a visible row is explicitly selected.
-			disabled := a.act != "fileop:paste" && selected == 0 || a.act == "fileop:rename" && selected != 1
+			disabled := a.act != "fileop:paste" && selected == 0 || a.act == "fileop:rename" && selected != 1 && !c.s.CanBatchRename()
 			if disabled {
 				c.icon(a.icon, q.X+(q.W-18)/2, q.Y+(q.H-18)/2, 18, blendColor(c.p.Ink, c.p.Paper, .65))
 				continue

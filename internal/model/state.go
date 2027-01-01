@@ -59,6 +59,7 @@ type State struct {
 	LegacyTrayItems                                                                                           []LegacyTrayItem
 	LegacyTrayScroll                                                                                          int
 	RenameTarget                                                                                              string
+	BatchRename                                                                                               BatchRenameDraft
 	FilesSidebarWidth                                                                                         float64
 	FilesSidebarHidden                                                                                        bool
 	FilesTabRailMode                                                                                          string
@@ -649,6 +650,9 @@ func (s *State) Act(a string) {
 			s.Status = ""
 		}
 	case "dismiss":
+		if s.Panel == "Batch rename" {
+			s.CloseBatchRename()
+		}
 		s.Panel = ""
 		s.Focus = ""
 		s.Status = ""

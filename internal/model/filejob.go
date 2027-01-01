@@ -21,7 +21,7 @@ func (v FileJobView) AllConfirmed() bool {
 	return !v.Active && v.Tracking && v.FinishedCallback && !v.Aborted && !v.OtherIssue && v.Error == "" && v.Total > 0 && v.Confirmed == v.Total
 }
 func (v FileJobView) Title() string {
-	names := map[string]string{"newfolder": "Create folder", "copy": "Copy", "move": "Move", "rename": "Rename", "delete": "Delete", "undo": "Undo move"}
+	names := map[string]string{"newfolder": "Create folder", "copy": "Copy", "move": "Move", "rename": "Rename", "batch-rename": "Rename files", "delete": "Delete", "undo": "Undo move"}
 	name := names[v.Op]
 	if name == "" {
 		name = "File operation"

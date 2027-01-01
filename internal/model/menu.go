@@ -165,6 +165,9 @@ func (s *State) Context(action string, x, y float64) {
 			s.Explorer.Select(p)
 		}
 		items = []MenuItem{{"Open", "external-link", "open-selected"}, {"Cut", "scissors", "fileop:cut"}, {"Copy", "copy", "fileop:copy"}, {"Rename", "pen-line", "fileop:rename"}}
+		if s.CanBatchRename() {
+			items[3] = MenuItem{"Rename selected…", "pen-line", "batch-rename:open"}
+		}
 		if item, ok := s.ShellFileEntry(); ok && CanOpenWith(item) {
 			items = append(items[:1], append([]MenuItem{{"Open with…", "external-link", "shell-file:open-with"}}, items[1:]...)...)
 		}

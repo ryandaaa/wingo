@@ -43,6 +43,8 @@ func (c *canvas) panel(r model.Rect) {
 }
 func (c *canvas) flyout() {
 	switch c.s.Panel {
+	case "Batch rename":
+		c.batchRenamePanel()
 	case "Start", "Search", "All apps", "Recent":
 		c.start()
 	case "Snap":

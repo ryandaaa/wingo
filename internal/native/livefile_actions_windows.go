@@ -181,6 +181,9 @@ func (h *host) liveFileAction(a string) bool {
 		}
 		h.beginLiveFile(model.LiveFilePlan{Op: op, Destination: ex.Tab().Current.Path, Sources: list})
 	case "rename":
+		if len(ex.SelectedPaths()) > 1 {
+			return h.batchRenameAction("batch-rename:open")
+		}
 		if h.liveFileBusy {
 			return true
 		}

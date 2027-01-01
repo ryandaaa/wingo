@@ -9,6 +9,8 @@ type Edit struct{ Caret, Anchor int }
 
 func (s *State) textPtr() *string {
 	switch s.Focus {
+	case "batch-rename":
+		return &s.BatchRename.Prefix
 	case "run":
 		return &s.RunInput
 	case "emoji":
