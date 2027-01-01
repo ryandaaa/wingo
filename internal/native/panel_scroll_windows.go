@@ -33,7 +33,7 @@ func (h *host) beginPanelScrollbar(x, y float64) bool {
 		}
 	}
 	for _, r := range h.frame.Scrolls {
-		if r.Path == "@panel" {
+		if r.Path == "@panel" || r.Path == "@all-apps" {
 			d.Limit = r.Limit
 			break
 		}
@@ -45,6 +45,7 @@ func (h *host) beginPanelScrollbar(x, y float64) bool {
 	if action == "panel-scroll:thumb" {
 		d.Offset = y/h.frame.Scale - d.Thumb.Y
 	}
+	h.cancelPixelScroll()
 	h.panelScrollDrag = d
 	pCapture.Call(h.hwnd)
 	h.updatePanelScrollbar(y)

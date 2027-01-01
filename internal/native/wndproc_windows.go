@@ -323,6 +323,8 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.redraw(hwnd)
 		return 0
 	case 0x0201:
+		h.cancelPixelScroll()
+		h.cancelNoteBodyWheel()
 		if h.state.IndependentDesktop() {
 			h.notifyDesktopOutsideClick()
 		}
@@ -706,6 +708,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			for ri := len(h.frame.Scrolls) - 1; ri >= 0; ri-- {
 				r := h.frame.Scrolls[ri]
 				if r.Rect.Contains(float64(p.X)/h.frame.Scale, float64(p.Y)/h.frame.Scale) {
+					if r.Path == "@notes" || r.Path == "@all-apps" {
+						h.queuePixelScroll(r.Path, -int(int16(wp>>16)))
+						return 0
+					}
 					delta := -int(int16(wp>>16)) / 40
 					if r.Path == "@menu" {
 						h.state.Menu.Scroll = max(0, min(r.Limit, h.state.Menu.Scroll+delta))
@@ -743,8 +749,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 						h.state.DiskScroll = max(0, min(r.Limit, h.state.DiskScroll+delta))
 					} else if r.Path == "@calc-history" {
 						h.state.CalcHistoryScroll = max(0, min(r.Limit, h.state.CalcHistoryScroll+delta))
-					} else if r.Path == "@notes" {
-						h.state.NoteSpace.Scroll = max(0, min(r.Limit, h.state.NoteSpace.Scroll+delta))
+
 					} else if r.Path == "@task-boot-samples" {
 						h.state.TaskBootSampleScroll = max(0, min(r.Limit, h.state.TaskBootSampleScroll+delta))
 					} else if r.Path == "@task-boot-impact" {
@@ -1625,6 +1630,14 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.redraw(hwnd)
 		return 0
 	case 0x0113:
+		if wp == noteBodyWheelTimer {
+			h.tickNoteBodyWheel()
+			return 0
+		}
+		if wp == pixelScrollTimer {
+			h.tickPixelScroll()
+			return 0
+		}
 		if wp == noteFindTimer {
 			h.noteFindTick()
 			return 0

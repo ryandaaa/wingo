@@ -294,41 +294,49 @@ func (c *canvas) start() {
 		}
 	} else if all {
 		a := model.SortedLauncherApps(c.s.Apps)
-		limit := model.AppListLimit(a, footerTop-y)
-		start := max(0, min(c.s.PanelScroll, limit))
 		area := model.Rect{X: x, Y: y, W: w, H: max(0, footerTop-y)}
-		c.scrolls = append(c.scrolls, ScrollRegion{area, "@panel", limit})
+		limit := model.AppListPixelLimit(a, area.H)
+		start := max(0, min(c.s.PanelScroll, limit))
+		c.scrolls = append(c.scrolls, ScrollRegion{area, "@all-apps", limit})
 		if limit > 0 {
 			w -= 20
 		}
-		prev := ""
-		for _, v := range a[start:] {
-			ch := model.AppSection(v.Name)
-			required := 39.
-			if ch != prev {
-				required += 22
+		view := model.Rect{X: x, Y: y, W: w, H: area.H}
+		letter := ""
+		c.clipViewport(view, func() {
+			yy := area.Y - float64(start)
+			prev := ""
+			for _, v := range a {
+				ch := model.AppSection(v.Name)
+				if ch != prev {
+					if yy+22 > area.Y && yy < area.Bottom() {
+						c.txt(ch, x+12, yy+15, 14, 750, c.p.Ink)
+					}
+					yy += 22
+					prev = ch
+				}
+				if yy >= area.Bottom() {
+					break
+				}
+				if yy+39 > area.Y {
+					if letter == "" {
+						letter = ch
+					}
+					q := model.Rect{X: x, Y: yy, W: w, H: 38}
+					finish := c.beginPress(q, "app:"+v.Name)
+					c.appTile(v, x+8, yy+3, 31)
+					c.txt(c.ellipsis(v.PresentationName(), w-60, 14, 400), x+52, yy+23, 14, 400, c.p.Ink)
+					finish()
+					c.hit(q, "app:"+v.Name, v.PresentationName())
+				}
+				yy += 39
 			}
-			if y+required > footerTop {
-				break
-			}
-			if ch != prev {
-				c.txt(ch, x+12, y+15, 14, 750, c.p.Ink)
-				y += 22
-				prev = ch
-			}
-			finish := c.beginPress(model.Rect{X: x, Y: y, W: w, H: 38}, "app:"+v.Name)
-			c.appTile(v, x+8, y+3, 31)
-			c.txt(c.ellipsis(v.PresentationName(), w-60, 14, 400), x+52, y+23, 14, 400, c.p.Ink)
-			finish()
-			c.hit(model.Rect{X: x, Y: y, W: w, H: 38}, "app:"+v.Name, v.PresentationName())
-			y += 39
-		}
+		})
 		if limit > 0 {
-			letter := ""
-			if c.s.PanelScrollIndicator && start < len(a) {
-				letter = model.AppSection(a[start].Name)
+			if !c.s.PanelScrollIndicator {
+				letter = ""
 			}
-			c.panelScrollbar(area, start, limit, len(a)-limit, letter)
+			c.panelScrollbar(area, start, limit, max(1, int(area.H)), letter)
 		}
 	} else {
 		if y+29 <= footerTop {

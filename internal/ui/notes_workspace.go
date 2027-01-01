@@ -377,8 +377,6 @@ func (c *canvas) notesSide(r model.Rect) {
 	y += 47
 	rows := w.Rows()
 	foot := r.Bottom() - 52
-	scroll := min(w.Scroll, max(0, len(rows)-1))
-	c.scrolls = append(c.scrolls, ScrollRegion{model.Rect{X: x, Y: y, W: width, H: max(1, foot-y)}, "@notes", max(0, len(rows)-1)})
 	group := ""
 	groupFor := func(n model.LibraryNote) string {
 		if w.Filter == "Trash" {
@@ -389,6 +387,23 @@ func (c *canvas) notesSide(r model.Rect) {
 		}
 		return "Notes"
 	}
+	contentHeight := 0
+	prevGroup := ""
+	for i, n := range rows {
+		g := groupFor(n)
+		if g != prevGroup && w.Filter == "All notes" {
+			contentHeight += 31
+		}
+		prevGroup = g
+		contentHeight += 60
+		if i+1 < len(rows) && groupFor(rows[i+1]) == g {
+			contentHeight += 3
+		}
+	}
+	view := model.Rect{X: x, Y: y, W: width, H: max(0, foot-y)}
+	limit := max(0, contentHeight-int(view.H))
+	scroll := max(0, min(w.Scroll, limit))
+	c.scrolls = append(c.scrolls, ScrollRegion{view, "@notes", limit})
 	if len(rows) == 0 {
 		label := "No matching notes"
 		if w.Query == "" {
@@ -396,54 +411,66 @@ func (c *canvas) notesSide(r model.Rect) {
 		}
 		c.center(label, x+width/2, y+38, 13, 400, c.p.Sub)
 	}
-	for i := scroll; i < len(rows); i++ {
-		n := rows[i]
-		g := groupFor(n)
-		if g != group && w.Filter == "All notes" {
-			c.txt(g, x+10, y+19, 12, 620, c.p.Sub)
-			y += 31
-			group = g
-		}
-		if y+60 > foot+2 {
-			break
-		}
-		q := model.Rect{X: x, Y: y, W: width, H: 60}
-		finish := c.beginPress(q, "notes:select:"+n.ID)
-		first := i == 0 || groupFor(rows[i-1]) != g
-		last := i == len(rows)-1 || groupFor(rows[i+1]) != g
-		color, ink, muted := c.p.Soft, c.p.Ink, c.p.Sub
-		if n.ID == w.Current {
-			color, ink, muted = c.p.Active, utilityOn(noteOn(c.s.Dark), c.s, c.p.Active), blendColor(utilityOn(noteOn(c.s.Dark), c.s, c.p.Active), c.p.Active, .27)
-			c.rr(q.X, q.Y, q.W, q.H, 17, color)
-		} else {
-			tl, tr, br, bl := 8., 8., 8., 8.
-			if first {
-				tl, tr = 18, 18
+	c.clipViewport(view, func() {
+		y -= float64(scroll)
+		for i := 0; i < len(rows); i++ {
+			n := rows[i]
+			g := groupFor(n)
+			if g != group && w.Filter == "All notes" {
+				if y+31 > view.Y && y < view.Bottom() {
+					c.txt(g, x+10, y+19, 12, 620, c.p.Sub)
+				}
+				y += 31
+				group = g
 			}
-			if last {
-				bl, br = 18, 18
+			if y >= foot {
+				break
 			}
-			if c.s.Hover == "notes:select:"+n.ID {
-				color = noteChip(c.s.Dark)
+			last := i == len(rows)-1 || groupFor(rows[i+1]) != g
+			if y+60 <= view.Y {
+				y += 60
+				if !last {
+					y += 3
+				}
+				continue
 			}
-			c.roundCorners(q, tl, tr, br, bl, color)
+			q := model.Rect{X: x, Y: y, W: width, H: 60}
+			finish := c.beginPress(q, "notes:select:"+n.ID)
+			first := i == 0 || groupFor(rows[i-1]) != g
+			color, ink, muted := c.p.Soft, c.p.Ink, c.p.Sub
+			if n.ID == w.Current {
+				color, ink, muted = c.p.Active, utilityOn(noteOn(c.s.Dark), c.s, c.p.Active), blendColor(utilityOn(noteOn(c.s.Dark), c.s, c.p.Active), c.p.Active, .27)
+				c.rr(q.X, q.Y, q.W, q.H, 17, color)
+			} else {
+				tl, tr, br, bl := 8., 8., 8., 8.
+				if first {
+					tl, tr = 18, 18
+				}
+				if last {
+					bl, br = 18, 18
+				}
+				if c.s.Hover == "notes:select:"+n.ID {
+					color = noteChip(c.s.Dark)
+				}
+				c.roundCorners(q, tl, tr, br, bl, color)
+			}
+			c.opticalText(c.ellipsis(n.Name(), q.W-26, 14, 620), q.X+13, q.Y+19, 14, 620, ink)
+			snippet := n.Preview()
+			if snippet == "" {
+				snippet = "Empty note"
+			}
+			if n.ID == w.Current && w.Dirty {
+				snippet = model.NotePreview(w.DraftBody)
+			}
+			c.opticalText(c.ellipsis(snippet, q.W-26, 12, 400), q.X+13, q.Y+42, 12, 400, muted)
+			finish()
+			c.hit(q, "notes:select:"+n.ID, n.Name())
+			y += 60
+			if !last {
+				y += 3
+			}
 		}
-		c.opticalText(c.ellipsis(n.Name(), q.W-26, 14, 620), q.X+13, q.Y+19, 14, 620, ink)
-		snippet := n.Preview()
-		if snippet == "" {
-			snippet = "Empty note"
-		}
-		if n.ID == w.Current && w.Dirty {
-			snippet = model.NotePreview(w.DraftBody)
-		}
-		c.opticalText(c.ellipsis(snippet, q.W-26, 12, 400), q.X+13, q.Y+42, 12, 400, muted)
-		finish()
-		c.hit(q, "notes:select:"+n.ID, n.Name())
-		y += 60
-		if !last {
-			y += 3
-		}
-	}
+	})
 	c.opticalText(fmt.Sprintf("%d notes", len(rows)), x+8, r.Bottom()-24, 12, 400, c.p.Sub)
 	c.button(model.Rect{X: x + width/2 - 15, Y: r.Bottom() - 40, W: 30, H: 32}, "notes:theme", "", map[bool]string{true: "sun", false: "moon"}[c.s.Dark], "")
 	order := w.Order

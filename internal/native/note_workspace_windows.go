@@ -51,6 +51,13 @@ func noteBodyProc(hwnd, msg, wp, lp, subclass, ref uintptr) uintptr {
 	h := current
 	if h != nil && h.notes.body.hwnd == hwnd && h.state.NoteSpace.Active {
 		switch uint32(msg) {
+		case 0x020a: // Plain wheel/precision touchpad: advance one native line at a time.
+			if wp&0x000c == 0 && h.queueNoteBodyWheel(-int(int16(wp>>16))) {
+				return 0
+			}
+		case 0x020b, 0x0204, 0x0207, 0x0115:
+			h.cancelNoteBodyWheel()
+
 		case 0x0233:
 			paths, err := readDrop(wp)
 			pDragFinish.Call(wp)
@@ -58,6 +65,7 @@ func noteBodyProc(hwnd, msg, wp, lp, subclass, ref uintptr) uintptr {
 			h.redraw(h.hwnd)
 			return 0
 		case 0x0100: // Ctrl+V and Shift+Insert use the protected paste route.
+			h.cancelNoteBodyWheel()
 			ctrl, _, _ := pGetKey.Call(0x11)
 			shift, _, _ := pGetKey.Call(0x10)
 			if wp == 'V' && int16(ctrl) < 0 || wp == 0x2d && int16(shift) < 0 {
@@ -81,6 +89,7 @@ func noteBodyProc(hwnd, msg, wp, lp, subclass, ref uintptr) uintptr {
 			}
 			return 0
 		case 0x0201: // clicking a checkbox toggles the actual leading character.
+			h.cancelNoteBodyWheel()
 			if h.state.NoteSpace.CanWrite() {
 				x, y := coords(lp)
 				p := point{int32(x), int32(y)}

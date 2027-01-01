@@ -199,6 +199,8 @@ type host struct {
 	ejectCandidates                                      map[string]model.EjectCandidate
 	startFocusAcquiring                                  bool
 	panelScrollDrag                                      panelScrollDrag
+	pixelScroll                                          pixelScrollJob
+	noteBodyScroll                                       noteBodyScrollJob
 	panelScrollUntil                                     time.Time
 	connectivityPanel                                    string
 	connectivityLast                                     time.Time

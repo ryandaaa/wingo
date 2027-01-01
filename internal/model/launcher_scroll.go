@@ -57,3 +57,22 @@ func PanelScrollbarIndex(track, thumb Rect, localY, offset float64, limit int) i
 	fraction := max(0, min(1, (localY-track.Y-offset)/(track.H-thumb.H)))
 	return int(math.Round(fraction * float64(limit)))
 }
+
+// Real content height; alphabet headings occur once and never jump back to
+// the top merely because a different row is partially visible.
+func AppListPixelHeight(a []App) int {
+	height := 0
+	prev := ""
+	for _, v := range a {
+		ch := AppSection(v.Name)
+		if ch != prev {
+			height += 22
+			prev = ch
+		}
+		height += 39
+	}
+	return height
+}
+func AppListPixelLimit(a []App, viewport float64) int {
+	return max(0, AppListPixelHeight(a)-int(math.Floor(viewport)))
+}
