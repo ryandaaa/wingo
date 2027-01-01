@@ -34,6 +34,10 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     # Report actual native availability and silent WAV metadata, never fabricate playback.
     go test -v -count=1 ./internal/native -run '^TestNativeMFPlayLocalSilentWave$'
     if ($LASTEXITCODE -ne 0) { throw 'Native silent-media metadata smoke failed' }
+    $env:WINGO_TEST_PLAYER_SMOKE = '1'
+    go test -v -count=1 -timeout 30s ./internal/native -run '^TestNativePlayerWindowSmoke$'
+    Remove-Item Env:WINGO_TEST_PLAYER_SMOKE -ErrorAction SilentlyContinue
+    if ($LASTEXITCODE -ne 0) { throw 'Player native HWND smoke failed' }
 }
 
 foreach ($backend in @('auto','gdi')) {
@@ -50,9 +54,11 @@ foreach ($backend in @('auto','gdi')) {
 Remove-Item Env:WINGO_GDI,Env:WINGO_SMOKE_DIR -ErrorAction SilentlyContinue
 foreach ($mode in @('files','studio','dock','calc','photos','player','notes','archives','capture','clipboard')) {
     $env:WINGO_SMOKE_DIR = (Join-Path $PWD "dist/smoke-$mode")
-    $p = Start-Process -FilePath (Join-Path $PWD 'dist/WinGo.exe') -ArgumentList "-$mode","-sandbox" -PassThru
+    $errLog = Join-Path $PWD "dist/smoke-$mode-stderr.txt"
+    $outLog = Join-Path $PWD "dist/smoke-$mode-stdout.txt"
+    $p = Start-Process -FilePath (Join-Path $PWD 'dist/WinGo.exe') -ArgumentList "-$mode","-sandbox" -RedirectStandardError $errLog -RedirectStandardOutput $outLog -PassThru
     if (!$p.WaitForExit(30000)) { $p.Kill(); throw "Native $mode smoke timed out" }
-    if ($p.ExitCode -ne 0) { throw "Native $mode smoke failed" }
+    if ($p.ExitCode -ne 0) { Get-Content $errLog,$outLog -ErrorAction SilentlyContinue; throw "Native $mode smoke failed (exit $($p.ExitCode))" }
     $result = @(Get-Content (Join-Path $env:WINGO_SMOKE_DIR 'smoke.json') | ConvertFrom-Json)
     if ($result.Count -lt 1) { throw "Missing $mode output" }
     if ($mode -eq 'dock' -and ($result | Where-Object { $_.Backend -ne 'Layered Win32' -or !$_.TransparentHitsOK })) {

@@ -226,7 +226,7 @@ func restoreStockExplorer() error {
 
 // Worker starts before the supervisor can stop Explorer. It owns no kill
 // rights, watches exact parent identity and dock heartbeat, and fails open.
-func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName, gestureReadyName string) (result error) {
+func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName, gestureReadyName, surfaceList string) (result error) {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Recovery must run as the normal Windows user")
 	}
@@ -256,6 +256,29 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	}
 	defer windows.CloseHandle(g.parent)
 	defer windows.CloseHandle(g.stop)
+	refs, e := model.ParseShellSurfaces(surfaceList)
+	if e != nil {
+		windows.CloseHandle(g.ready)
+		return e
+	}
+	var surfaceHandles []windows.Handle
+	defer func() {
+		for _, h := range surfaceHandles {
+			windows.CloseHandle(h)
+		}
+	}()
+	for _, ref := range refs {
+		if ref.PID == shellPID {
+			windows.CloseHandle(g.ready)
+			return errors.New("Stock Explorer cannot be a WinGo surface")
+		}
+		handle, e := openShellSurface(ref, parent, started)
+		if e != nil {
+			windows.CloseHandle(g.ready)
+			return e
+		}
+		surfaceHandles = append(surfaceHandles, handle)
+	}
 	armHandle, e := openBrutalEvent(arm, windows.SYNCHRONIZE)
 	if e != nil {
 		windows.CloseHandle(g.ready)
@@ -343,6 +366,10 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	workMode := false
 	lastWorkAttempt := time.Time{}
 	alwaysVisible := true
+	if !allShellSurfacesAlive(surfaceHandles) {
+		windows.CloseHandle(g.ready)
+		return errors.New("Temporary shell surfaces changed before activation")
+	}
 	if !sameBrutalDisplay(initialDisplay) {
 		windows.CloseHandle(g.ready)
 		return errors.New("Display configuration changed before temporary shell activation")
@@ -371,7 +398,11 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	reason := ""
 	lastDisplayCheck := time.Time{}
 	for {
-		status, e := windows.WaitForMultipleObjects([]windows.Handle{g.parent, g.stop, beatHandle}, false, 750)
+		status, e := windows.WaitForMultipleObjects([]windows.Handle{g.parent, g.stop, beatHandle, surfaceHandles[0], surfaceHandles[1]}, false, 750)
+		if e == nil && (status == windows.WAIT_OBJECT_0+3 || status == windows.WAIT_OBJECT_0+4) {
+			reason = "WinGo desktop or top bar exited"
+			break
+		}
 		if time.Since(lastDisplayCheck) >= 750*time.Millisecond {
 			lastDisplayCheck = time.Now()
 			if !sameBrutalDisplay(initialDisplay) {
@@ -429,6 +460,7 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			break
 		}
 	}
+	barrierError := waitShellSurfacesGone(surfaceHandles, 3500)
 	if metricsOK {
 		setMinimizedHidden(originalArrange&model.MinimizedHideFlag != 0)
 	}
@@ -443,6 +475,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	}
 	// Report the reason only after recovery has been verified. A normal
 	// user-initiated Return is not an error.
+	if barrierError != nil {
+		return fmt.Errorf("%s; Windows restored but surface exit remains unverified: %w", reason, barrierError)
+	}
 	if reason == "Return to Windows requested" || reason == "WinGo supervisor exited" {
 		return nil
 	}

@@ -192,6 +192,13 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	var gestureReadyName string
 	var gestureReady windows.Handle
 	var watchDone chan error
+	var surfaceRefs []model.SurfaceProcessRef
+	var surfaceHandles []windows.Handle
+	defer func() {
+		for _, h := range surfaceHandles {
+			windows.CloseHandle(h)
+		}
+	}()
 	watchConsumed := false
 	if brutal {
 		originalArrange, metricsOK := readMinimizedArrange()
@@ -255,6 +262,16 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 				_ = recoverPendingTouchpad(false)
 			} // restore values first, keep journal
 			if eventIsSet(arm) {
+				// Independent stable handles are a bounded exit barrier even
+				// if the watcher itself stopped. Never delay emergency recovery
+				// indefinitely or terminate a foreign process.
+				if e := waitShellSurfacesGone(surfaceHandles, 3500); e != nil {
+					if result == nil {
+						result = e
+					} else {
+						result = fmt.Errorf("%v; %w", result, e)
+					}
+				}
 				// Supervisor duplicates recovery of the session-only flag
 				// if the independent watchdog closed unexpectedly.
 				if metricsOK {
@@ -308,6 +325,21 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			return err
 		}
 		go func() { exits <- cmd.Wait() }()
+		if brutal {
+			childPID := uint32(cmd.Process.Pid)
+			id := processWindowIdentity(childPID)
+			role := "desktop"
+			if mode == "-dock" {
+				role = "dock"
+			}
+			ref := model.SurfaceProcessRef{Role: role, PID: childPID, Started: id.Started}
+			handle, e := openShellSurface(ref, pid, self.Started)
+			if e != nil {
+				return e
+			}
+			surfaceRefs = append(surfaceRefs, ref)
+			surfaceHandles = append(surfaceHandles, handle)
+		}
 		until := time.Now().Add(20 * time.Second)
 		for time.Now().Before(until) {
 			if eventIsSet(stopEvent) {
@@ -356,7 +388,11 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		return e
 	}
 	defer windows.CloseHandle(watchReady)
-	watchArgs := []string{"-brutal-watch", "-overlay-parent", strconv.FormatUint(uint64(pid), 10), "-overlay-started", strconv.FormatUint(self.Started, 10), "-overlay-ready", watchName, "-overlay-stop", stopName, "-brutal-arm", armName, "-brutal-beat", beatName, "-brutal-transition", transitionName, "-brutal-shell-pid", strconv.FormatUint(uint64(shellPID), 10), "-brutal-shell-started", strconv.FormatUint(shellID.Started, 10), "-overlay-device", targets[0].Device, "-brutal-topbar-hidden", topBarHiddenName}
+	encodedSurfaces, e := model.EncodeShellSurfaces(surfaceRefs)
+	if e != nil || !allShellSurfacesAlive(surfaceHandles) {
+		return errors.New("Temporary shell surfaces did not remain ready")
+	}
+	watchArgs := []string{"-brutal-watch", "-overlay-parent", strconv.FormatUint(uint64(pid), 10), "-overlay-started", strconv.FormatUint(self.Started, 10), "-overlay-ready", watchName, "-overlay-stop", stopName, "-brutal-arm", armName, "-brutal-beat", beatName, "-brutal-transition", transitionName, "-brutal-shell-pid", strconv.FormatUint(uint64(shellPID), 10), "-brutal-shell-started", strconv.FormatUint(shellID.Started, 10), "-overlay-device", targets[0].Device, "-brutal-topbar-hidden", topBarHiddenName, "-brutal-surfaces", encodedSurfaces}
 	if e = verifyNoPendingBrutalRecovery(); e != nil {
 		return e
 	}
@@ -503,6 +539,9 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		if eventIsSet(stopEvent) {
 			return errors.New("Temporary shell canceled")
 		}
+	}
+	if !allShellSurfacesAlive(surfaceHandles) {
+		return errors.New("A WinGo surface exited; Windows Explorer was not stopped")
 	}
 	if !sameBrutalDisplay(brutalDisplay) {
 		return errors.New("Display configuration changed; Windows Explorer was not stopped")

@@ -120,7 +120,17 @@ func (p *nativeMediaPlayer) durationSlot(slot int) (int64, bool) {
 	var pv propVariant
 	e := p.method(slot, uintptr(unsafe.Pointer(&mfp100ns)), uintptr(unsafe.Pointer(&pv)))
 	defer pPropVariantClear.Call(uintptr(unsafe.Pointer(&pv)))
-	if e != nil || pv.VT != 20 || int64(pv.Ptr) < 0 {
+	if e != nil {
+		return 0, false
+	}
+	return mediaTimeValue(pv)
+}
+
+// Windows can return VT_UI8 for 100ns durations, observed on the actual
+// Windows runner even though the MFPlay example uses a signed LARGE_INTEGER.
+// Never accept other types or a timestamp outside signed 64-bit range.
+func mediaTimeValue(pv propVariant) (int64, bool) {
+	if (pv.VT != 20 && pv.VT != 21) || uint64(pv.Ptr) > math.MaxInt64 {
 		return 0, false
 	}
 	return int64(pv.Ptr), true

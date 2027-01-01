@@ -57,9 +57,9 @@ func TestNativeMFPlayLocalSilentWave(t *testing.T) {
 	} else {
 		var pv propVariant
 		hr := com(item, 13, uintptr(unsafe.Pointer(&mfp100ns)), uintptr(unsafe.Pointer(&pv)))
-		if !failed(hr) && pv.VT == 20 {
-			if pv.Ptr != 10_000_000 {
-				t.Errorf("unexpected synchronous WAV duration: %d", pv.Ptr)
+		if value, ok := mediaTimeValue(pv); !failed(hr) && ok {
+			if value != 10_000_000 {
+				t.Errorf("unexpected synchronous WAV duration: %d", value)
 			}
 			sourceVerified = true
 			t.Log("Synchronous WAV duration verified without playback")
@@ -99,4 +99,17 @@ func TestNativeMFPlayLocalSilentWave(t *testing.T) {
 		return
 	}
 	t.Skip("Runner did not expose MFPlay WAV metadata")
+}
+
+func TestNativeMediaTimeValues(t *testing.T) {
+	for _, vt := range []uint16{20, 21} {
+		if n, ok := mediaTimeValue(propVariant{VT: vt, Ptr: 10_000_000}); !ok || n != 10_000_000 {
+			t.Fatalf("VT %d: %d %v", vt, n, ok)
+		}
+	}
+	for _, pv := range []propVariant{{VT: 31, Ptr: 10}, {VT: 21, Ptr: ^uintptr(0)}, {VT: 20, Ptr: ^uintptr(0)}} {
+		if _, ok := mediaTimeValue(pv); ok {
+			t.Fatalf("accepted %v", pv)
+		}
+	}
 }

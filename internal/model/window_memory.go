@@ -24,7 +24,7 @@ type WindowMemory struct {
 // the document being edited. Transient clipboard/capture surfaces are excluded.
 func WindowMemoryKey(window string) string {
 	switch window {
-	case "Files", "Studio", "Notes", "Calc", "Photo", "Archive", "Tasks", "Disk", "Registry", "Events", "Devices":
+	case "Files", "Studio", "Notes", "Calc", "Photo", "Player", "Archive", "Tasks", "Disk", "Registry", "Events", "Devices":
 		return strings.ToLower(window)
 	default:
 		return ""
