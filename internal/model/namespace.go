@@ -2,6 +2,7 @@ package model
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -9,10 +10,12 @@ import (
 )
 
 const (
-	RecycleNamespace    = "RecycleBin"
-	NetworkNamespace    = "Network"
-	NetworkServerPrefix = "NetworkServer:"
-	NamespaceRowLimit   = 4096
+	RecycleNamespace     = "RecycleBin"
+	NetworkNamespace     = "Network"
+	NetworkServerPrefix  = "NetworkServer:"
+	PortableNamespace    = "PortableDevices"
+	PortableFolderPrefix = "PortableFolder:"
+	NamespaceRowLimit    = 4096
 )
 
 // NamespaceItem identifies shell objects independently of ordinary filesystem
@@ -22,12 +25,13 @@ type NamespaceItem struct {
 	ID, Name, Path, Kind string
 	Dir                  bool
 	Size                 uint64
+	SizeKnown            bool
 	Deleted              time.Time
 }
 type NamespaceListing struct {
 	Rows                     []NamespaceItem
 	Loading, Loaded, Partial bool
-	Error                    string
+	Error, Title, ParentKey  string
 	Revision                 uint64
 }
 type namespaceViewKey struct {
@@ -109,13 +113,32 @@ func NetworkItems(paths []string, server string) []NamespaceItem {
 	return rows
 }
 
+// Opaque route keys contain no device serial number or raw object ID.
+// The native host must separately resolve a discovered route before opening it.
+func PortableNamespaceKey(key string) bool {
+	if key == PortableNamespace {
+		return true
+	}
+	token, ok := strings.CutPrefix(key, PortableFolderPrefix+"ns-")
+	if !ok || len(token) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(token)
+	return err == nil
+}
+
 func NamespaceTitle(special string) string {
 	switch special {
 	case RecycleNamespace:
 		return "Recycle Bin"
 	case NetworkNamespace:
 		return "Network"
+	case PortableNamespace:
+		return "Portable devices"
 	default:
+		if PortableNamespaceKey(special) {
+			return "Portable device folder"
+		}
 		if s, ok := strings.CutPrefix(special, NetworkServerPrefix); ok {
 			return s
 		}

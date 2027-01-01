@@ -41,6 +41,12 @@ func (c *canvas) namespaceList(r model.Rect) {
 			e.Icon = "trash-2"
 			e.Action = ""
 			e.Button = ""
+		} else if key == model.PortableNamespace {
+			e.Title = "No portable devices connected"
+			e.Icon = "hard-drive"
+		} else if model.PortableNamespaceKey(key) {
+			e.Title = "No readable objects"
+			e.Icon = "folder-open"
 		} else if key == model.NetworkNamespace {
 			e.Title = "No computers discovered"
 		} else {
@@ -101,6 +107,14 @@ func (c *canvas) namespaceList(r model.Rect) {
 			if v.Dir {
 				icon = "folder-open"
 			}
+		} else if model.PortableNamespaceKey(key) {
+			icon = model.FileKindIcon(v.Name)
+			if v.Dir {
+				icon = "folder-open"
+			}
+			if key == model.PortableNamespace {
+				icon = "hard-drive"
+			}
 		} else if strings.HasPrefix(key, model.NetworkServerPrefix) {
 			icon = "folder-open"
 		}
@@ -121,7 +135,9 @@ func (c *canvas) namespaceList(r model.Rect) {
 		} else {
 			c.txt(c.ellipsis(v.Name, r.W*.65-46, 14, 620), r.X+38, yy+24, 14, 620, c.p.Ink)
 			c.txt(c.ellipsis(v.Kind, r.W*.35-45, 11, 400), r.X+r.W*.65+8, yy+24, 11, 400, c.p.Sub)
-			c.icon("chevron-right", r.Right()-24, yy+10, 18, c.p.Sub)
+			if v.Dir {
+				c.icon("chevron-right", r.Right()-24, yy+10, 18, c.p.Sub)
+			}
 		}
 		c.hit(model.Rect{X: r.X, Y: yy, W: r.W, H: rh - 1}, action, v.Name)
 	}
@@ -144,17 +160,28 @@ func (c *canvas) namespaceDetails(r model.Rect) float64 {
 		if v.Dir {
 			icon = "folder"
 		}
+	} else if model.PortableNamespaceKey(ex.NamespaceKey()) {
+		icon = model.FileKindIcon(v.Name)
+		if v.Dir {
+			icon = "folder"
+		}
+		if ex.NamespaceKey() == model.PortableNamespace {
+			icon = "hard-drive"
+		}
 	} else if strings.HasPrefix(ex.NamespaceKey(), model.NetworkServerPrefix) {
 		icon = "folder"
 	}
 	size := ""
-	if ex.NamespaceKey() == model.RecycleNamespace && !v.Dir {
+	if (ex.NamespaceKey() == model.RecycleNamespace || model.PortableNamespaceKey(ex.NamespaceKey()) && v.SizeKnown) && !v.Dir {
 		size = bytesLabel(v.Size)
 	}
 	y := c.inspectorIdentity(r, r.Y+48, v.Name, icon, v.Kind, size)
 	if ex.NamespaceKey() == model.RecycleNamespace {
 		d := v.Deleted.Local()
 		y = c.inspectorDate(r, y, "Deleted", d.Format("2 Jan 2006"), d.Format("15:04"))
+	}
+	if model.PortableNamespaceKey(ex.NamespaceKey()) {
+		return y
 	}
 	return c.inspectorLocation(r, y, v.Path)
 }

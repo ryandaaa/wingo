@@ -222,6 +222,8 @@ type host struct {
 	accessLast                                           time.Time
 	notices                                              notificationHost
 	namespaceResults                                     chan namespaceResult
+	portableScanBusy                                     bool
+	portableRoutes                                       map[string]portableRoute
 	restoreResults                                       chan restoreResult
 	recycleEntries                                       map[string]recycleNativeItem
 	recycleScanBusy, networkScanBusy, recycleRestoreBusy bool

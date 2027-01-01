@@ -54,3 +54,30 @@ func TestNativeNamespaceLayoutAndScroll(t *testing.T) {
 		}
 	}
 }
+
+func TestPortableNamespaceLeafDoesNotAdvertiseOpen(t *testing.T) {
+	e, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	s := model.New(t.TempDir())
+	s.Surface = model.SurfaceWindow
+	s.Window = "Files"
+	s.NativeMode = true
+	s.Explorer.ReadOnly = true
+	key := model.PortableFolderPrefix + model.NamespaceID(model.PortableNamespace, "opaque-fixture")
+	if !s.Explorer.ShowNamespace(key) || !s.Explorer.BeginNamespace(key, false) {
+		t.Fatal("portable namespace")
+	}
+	row := model.NamespaceItem{ID: model.NamespaceID(key, "object"), Name: "Photo.jpg", Kind: "File metadata", SizeKnown: true, Size: 32}
+	s.Explorer.FinishNamespace(key, model.NamespaceListing{Title: "Camera storage", Rows: []model.NamespaceItem{row}})
+	f := e.Render(s, 1100, 700, 1)
+	hitRect(t, f, "namespace-select:"+row.ID)
+	s.Context("namespace-select:"+row.ID, 200, 200)
+	for _, item := range s.Menu.Items {
+		if item.Action == "namespace-open" {
+			t.Fatal("unimplemented transfer advertised")
+		}
+	}
+}

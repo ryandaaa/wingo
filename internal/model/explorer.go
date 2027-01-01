@@ -185,7 +185,13 @@ func (e *Explorer) Forward() {
 }
 func (e *Explorer) Up() {
 	if key := e.NamespaceKey(); key != "" {
-		if strings.HasPrefix(key, NetworkServerPrefix) {
+		if PortableNamespaceKey(key) && key != PortableNamespace {
+			parent := e.NamespaceListing().ParentKey
+			if !PortableNamespaceKey(parent) || parent == key {
+				parent = PortableNamespace
+			}
+			e.ShowNamespace(parent)
+		} else if strings.HasPrefix(key, NetworkServerPrefix) {
 			e.ShowNamespace(NetworkNamespace)
 		} else {
 			e.ShowDrives()
@@ -331,6 +337,11 @@ func (t *Tab) matchesSelectionFilter(p string) bool {
 }
 func (e *Explorer) DisplayName() string {
 	if name := NamespaceTitle(e.Tab().Special); name != "" {
+		if PortableNamespaceKey(e.Tab().Special) {
+			if title := e.NamespaceListing().Title; title != "" {
+				return title
+			}
+		}
 		return name
 	}
 	if e.Tab().Special == "Gallery" {

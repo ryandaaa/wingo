@@ -135,7 +135,7 @@ func (c *canvas) explorer() {
 			}
 			side = append(side, sideItem{v.Name, v.Icon, a, v.Path})
 		}
-		side = append(side, sideItem{"Network", "network", "namespace:" + model.NetworkNamespace, "#network"}, sideItem{"Recycle Bin", "trash-2", "namespace:" + model.RecycleNamespace, "#bin"})
+		side = append(side, sideItem{"Portable devices", "hard-drive", "namespace:" + model.PortableNamespace, "#portable"}, sideItem{"Network", "network", "namespace:" + model.NetworkNamespace, "#network"}, sideItem{"Recycle Bin", "trash-2", "namespace:" + model.RecycleNamespace, "#bin"})
 	} else {
 		side = []sideItem{{"Home", "home", "jump:", ""}, {"Gallery", "image", "gallery:" + filepath.Join(ex.Root, "Pictures"), "#gallery"}, {"This PC", "monitor", "jump:" + ex.Root, ex.Root}}
 		for _, v := range []struct{ name, icon string }{{"Desktop", "monitor"}, {"Downloads", "download"}, {"Documents", "file-text"}, {"Pictures", "image"}, {"Music", "music"}, {"Videos", "video"}} {
@@ -186,7 +186,7 @@ func (c *canvas) explorer() {
 					break
 				}
 				fill := ""
-				if (t.Special == model.RecycleNamespace && v.path == "#bin") || ((t.Special == model.NetworkNamespace || strings.HasPrefix(t.Special, model.NetworkServerPrefix)) && v.path == "#network") || (t.Special == "Gallery" && v.path == "#gallery") || (t.Special == "Drives" && v.path == "#drives") || (t.Special == "" && (v.path == t.Current.Path || v.path != "" && t.Current.Path != "" && model.SameFolderPin(v.path, t.Current.Path))) {
+				if (model.PortableNamespaceKey(t.Special) && v.path == "#portable") || (t.Special == model.RecycleNamespace && v.path == "#bin") || ((t.Special == model.NetworkNamespace || strings.HasPrefix(t.Special, model.NetworkServerPrefix)) && v.path == "#network") || (t.Special == "Gallery" && v.path == "#gallery") || (t.Special == "Drives" && v.path == "#drives") || (t.Special == "" && (v.path == t.Current.Path || v.path != "" && t.Current.Path != "" && model.SameFolderPin(v.path, t.Current.Path))) {
 					fill = c.p.Active
 				}
 				c.rowButton(model.Rect{X: xx, Y: yy, W: fullSideW - 2*sidePad, H: 41}, v.action, v.name, v.icon, fill)

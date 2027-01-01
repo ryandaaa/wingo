@@ -82,3 +82,30 @@ func TestValidRecycleRestoreDestination(t *testing.T) {
 		}
 	}
 }
+
+func TestPortableDeviceOpaqueNamespaceIsReadOnly(t *testing.T) {
+	e := NewExplorer(t.TempDir())
+	e.ReadOnly = true
+	e.LiveEdit = true
+	key := PortableFolderPrefix + NamespaceID(PortableNamespace, "fixture")
+	if !PortableNamespaceKey(key) || PortableNamespaceKey(PortableFolderPrefix+"invalid") {
+		t.Fatal("route validation")
+	}
+	if !e.ShowNamespace(PortableNamespace) || e.CanEdit() {
+		t.Fatal("device namespace editable")
+	}
+	if !e.ShowNamespace(key) || e.CanEdit() {
+		t.Fatal("device folder editable")
+	}
+	if !e.BeginNamespace(key, false) {
+		t.Fatal("begin")
+	}
+	e.FinishNamespace(key, NamespaceListing{Title: "Fixture folder", ParentKey: PortableNamespace, Rows: []NamespaceItem{{ID: NamespaceID(key, "object"), Name: "Sample.jpg", Kind: "File metadata", Size: 1024, SizeKnown: true}}})
+	if e.DisplayName() != "Fixture folder" || len(e.NamespaceRows()) != 1 || e.NamespaceRows()[0].Path != "" {
+		t.Fatal("invalid portable model")
+	}
+	e.Up()
+	if e.NamespaceKey() != PortableNamespace {
+		t.Fatal("portable Up lost parent")
+	}
+}

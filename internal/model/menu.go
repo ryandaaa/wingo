@@ -153,7 +153,9 @@ func (s *State) Context(action string, x, y float64) {
 		if s.Explorer.NamespaceKey() == RecycleNamespace {
 			items = []MenuItem{{"Restore…", "arrow-up", "namespace-restore"}, {"Open Windows Recycle Bin", "external-link", "system:recycle-bin"}}
 		} else {
-			items = []MenuItem{{"Open", "folder-open", "namespace-open"}}
+			if v, ok := s.Explorer.NamespaceEntry(id); ok && (!PortableNamespaceKey(s.Explorer.NamespaceKey()) || v.Dir) {
+				items = []MenuItem{{"Open", "folder-open", "namespace-open"}}
+			}
 		}
 		items = append(items, MenuItem{"Details", "panel-right", "detail"})
 	case strings.HasPrefix(action, "select:") || strings.HasPrefix(action, "go:"):

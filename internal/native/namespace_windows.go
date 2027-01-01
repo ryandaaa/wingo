@@ -13,9 +13,10 @@ import (
 )
 
 type namespaceResult struct {
-	Key     string
-	Listing model.NamespaceListing
-	Recycle map[string]recycleNativeItem
+	Key      string
+	Listing  model.NamespaceListing
+	Recycle  map[string]recycleNativeItem
+	Portable map[string]portableRoute
 }
 type restoreResult struct {
 	ID      string
@@ -42,7 +43,8 @@ func (h *host) requestNamespace(key string, force bool) {
 		return
 	}
 	recycle := key == model.RecycleNamespace
-	if recycle && (h.recycleScanBusy || h.recycleRestoreBusy) || !recycle && h.networkScanBusy {
+	portable := model.PortableNamespaceKey(key)
+	if recycle && (h.recycleScanBusy || h.recycleRestoreBusy) || portable && h.portableScanBusy || !recycle && !portable && h.networkScanBusy {
 		if force {
 			h.state.Status = "Windows is still reading or restoring this location"
 		}
@@ -52,11 +54,14 @@ func (h *host) requestNamespace(key string, force bool) {
 		return
 	}
 	if h.namespaceResults == nil {
-		h.namespaceResults = make(chan namespaceResult, 2)
+		h.namespaceResults = make(chan namespaceResult, 3)
 	}
 	ch, hwnd := h.namespaceResults, h.hwnd
+	route := h.portableRoutes[key]
 	if recycle {
 		h.recycleScanBusy = true
+	} else if portable {
+		h.portableScanBusy = true
 	} else {
 		h.networkScanBusy = true
 	}
@@ -64,6 +69,8 @@ func (h *host) requestNamespace(key string, force bool) {
 		result := namespaceResult{Key: key}
 		if recycle {
 			result.Listing, result.Recycle = enumerateRecycleNamespace()
+		} else if portable {
+			result.Listing, result.Portable = enumeratePortableNamespace(key, route)
 		} else {
 			result.Listing = enumerateNetworkNamespace(key)
 		}
@@ -77,6 +84,25 @@ func (h *host) finishNamespace() {
 		if r.Key == model.RecycleNamespace {
 			h.recycleScanBusy = false
 			h.recycleEntries = r.Recycle
+		} else if model.PortableNamespaceKey(r.Key) {
+			h.portableScanBusy = false
+			if h.portableRoutes == nil {
+				h.portableRoutes = map[string]portableRoute{}
+			}
+			for i, row := range r.Listing.Rows {
+				key := model.PortableFolderPrefix + row.ID
+				route, ok := r.Portable[key]
+				if !ok {
+					continue
+				}
+				if _, known := h.portableRoutes[key]; !known && len(h.portableRoutes) >= 1024 {
+					r.Listing.Rows[i].Dir = false
+					r.Listing.Rows[i].Kind = "Folder (navigation limit)"
+					r.Listing.Partial = true
+					continue
+				}
+				h.portableRoutes[key] = route
+			}
 		} else {
 			h.networkScanBusy = false
 		}
@@ -134,6 +160,22 @@ func (h *host) openNamespaceSelected() {
 	}
 	row, ok := ex.NamespaceEntry(ex.Tab().Current.Selected)
 	if !ok {
+		return
+	}
+	if model.PortableNamespaceKey(key) {
+		if !row.Dir {
+			h.state.Status = "Portable file metadata only; content transfer is not implemented"
+			return
+		}
+		child := model.PortableFolderPrefix + row.ID
+		if _, ok := h.portableRoutes[child]; !ok {
+			h.state.Status = "Device folder unavailable; refresh and select again"
+			return
+		}
+		ex.ShowNamespace(child)
+		h.state.Panel = ""
+		h.state.Focus = ""
+		h.state.Status = ""
 		return
 	}
 	if key == model.NetworkNamespace {
