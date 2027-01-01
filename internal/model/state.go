@@ -86,6 +86,7 @@ type State struct {
 	DragSnapPreview                                                                       Rect
 	DragSnapChoice                                                                        string
 	RunInput                                                                              string
+	RunRevision                                                                           uint64
 	RunHistory                                                                            []string
 	RunCursor                                                                             int
 	RunStatus                                                                             string

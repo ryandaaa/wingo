@@ -105,6 +105,10 @@ func (s *State) ReplaceText(v string) {
 	}
 	next := string(result)
 	changed := *p != next
+	if changed && s.Focus == "run" {
+		s.RunRevision++
+		s.RunStatus = ""
+	}
 	*p = next
 	s.Edit = Edit{a + len(insert), a + len(insert)}
 	if s.Focus == "calc" {

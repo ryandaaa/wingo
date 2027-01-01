@@ -179,6 +179,10 @@ type host struct {
 	desktopFileResults                                   chan desktopFilesResult
 	switcherOrigin                                       string
 	switcherHistory                                      model.SwitcherHistory
+	runCycle                                             model.RunPathCycle
+	runCompletionPending                                 *runCompletionRequest
+	runCompletionResults                                 chan runCompletionResult
+	runCompletionBusy, runCompletionLimited              bool
 	startFocusAcquiring                                  bool
 	panelScrollDrag                                      panelScrollDrag
 	panelScrollUntil                                     time.Time

@@ -33,6 +33,7 @@ func (h *host) runAction(a string) bool {
 	}
 	switch a {
 	case "run:panel":
+		h.resetRunCompletion()
 		s.Panel = "Run"
 		s.Menu = model.ContextMenu{}
 		s.SetFocus("run")
@@ -40,15 +41,21 @@ func (h *host) runAction(a string) bool {
 		s.RunCursor = -1
 		s.RunStatus = ""
 	case "run:clear":
+		h.resetRunCompletion()
 		s.RunHistory = nil
 		s.RunCursor = -1
 	case "run:up":
+		h.resetRunCompletion()
 		s.StepRun(1)
 	case "run:down":
+		h.resetRunCompletion()
 		s.StepRun(-1)
 	case "run:complete":
-		h.runComplete()
+		h.runComplete(1)
+	case "run:complete-back":
+		h.runComplete(-1)
 	case "run:execute", "run:admin":
+		h.resetRunCompletion()
 		command := strings.TrimSpace(s.RunInput)
 		// Expand the environment only for an explicitly requested command.
 		expanded := expandRunCommand(command)
@@ -99,6 +106,7 @@ func (h *host) runAction(a string) bool {
 		if v, ok := strings.CutPrefix(a, "run:history:"); ok {
 			for _, x := range s.RunHistory {
 				if v == x {
+					h.resetRunCompletion()
 					s.RunInput = x
 					s.SetFocus("run")
 					break
@@ -109,58 +117,4 @@ func (h *host) runAction(a string) bool {
 		return false
 	}
 	return true
-}
-func (h *host) runComplete() {
-	s := h.state
-	v := strings.TrimSpace(s.RunInput)
-	quoted := strings.HasPrefix(v, "\"")
-	v = strings.Trim(v, "\"")
-	v = expandRunCommand(v)
-	if !filepath.IsAbs(v) || strings.HasPrefix(v, `\\`) {
-		s.RunStatus = "Enter a local folder path to complete"
-		return
-	}
-	dir, prefix := filepath.Dir(v), filepath.Base(v)
-	if strings.HasSuffix(v, `\`) {
-		dir, prefix = v, ""
-	}
-	fs, _, e := openLocalIndexRoot(dir)
-	if e != nil {
-		s.RunStatus = "Folder unavailable"
-		return
-	}
-	defer fs.Close()
-	f, e := fs.Open(".")
-	if e != nil {
-		return
-	}
-	defer f.Close()
-	for batch := 0; batch < 16; batch++ {
-		entries, e := f.ReadDir(256)
-		for _, entry := range entries {
-			if !strings.HasPrefix(strings.ToLower(entry.Name()), strings.ToLower(prefix)) {
-				continue
-			}
-			info, e := fs.Lstat(entry.Name())
-			if e != nil || !model.IndexItemAllowed(info) {
-				continue
-			}
-			path := filepath.Join(dir, entry.Name())
-			if info.IsDir() {
-				path += `\`
-			}
-			if quoted || strings.Contains(path, " ") {
-				path = "\"" + path + "\""
-			}
-			s.RunInput = path
-			s.SetFocus("run")
-			s.RunStatus = ""
-			return
-		}
-		if e != nil || len(entries) == 0 {
-			s.RunStatus = "No matching local paths"
-			return
-		}
-	}
-	s.RunStatus = "Folder completion limit reached; type more characters"
 }

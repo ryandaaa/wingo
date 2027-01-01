@@ -61,6 +61,7 @@ func (s *State) StepRun(delta int) {
 	}
 	s.RunCursor = max(0, min(len(s.RunHistory)-1, s.RunCursor+delta))
 	s.RunInput = s.RunHistory[s.RunCursor]
+	s.RunRevision++
 	s.SetFocus("run")
 }
 

@@ -961,7 +961,11 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 				h.runAction("run:execute")
 			}
 		case h.state.Panel == "Run" && wp == 0x09:
-			h.runAction("run:complete")
+			if extend {
+				h.runAction("run:complete-back")
+			} else {
+				h.runAction("run:complete")
+			}
 		case h.state.Panel == "Run" && wp == 0x26:
 			h.runAction("run:up")
 		case h.state.Panel == "Run" && wp == 0x28:
@@ -1511,6 +1515,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		return 0
 	case 0x8015:
 		h.applyBrightness()
+		h.redraw(hwnd)
+		return 0
+	case 0x8071:
+		h.finishRunCompletion()
 		h.redraw(hwnd)
 		return 0
 	case 0x8070: // actual foreground WinEvent; ignore stale delivery
