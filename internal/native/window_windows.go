@@ -177,6 +177,7 @@ type host struct {
 	brutalBeat, brutalRunReady                           windows.Handle
 	touchpadRuntime                                      *dockTouchpadRuntime
 	brutalWinR, brutalArmSeen, brutalNeedsRunHook        bool
+	brutalDesktopReady                                   bool
 	showDesktopSaved                                     []model.ShowDesktopRecord
 	showDesktopAt                                        time.Time
 	batteryNotice                                        model.BatteryNotice

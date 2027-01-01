@@ -57,3 +57,31 @@ func TestBrutalRestoreCommandExact(t *testing.T) {
 		t.Fatal("canonical Explorer path rejected")
 	}
 }
+
+func TestBrutalHeartbeatSetRejectsDuplicatesAndGestureMulti(t *testing.T) {
+	var names []string
+	for i := 0; i < 8; i++ {
+		n, h, e := newOverlayEvent()
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer windows.CloseHandle(h)
+		names = append(names, n)
+	}
+	global := names[:5]
+	beats := names[5:7]
+	if got, e := parseBrutalBeatNames(beats[0]+","+beats[1], global, ""); e != nil || len(got) != 2 {
+		t.Fatal(got, e)
+	}
+	for _, raw := range []string{"", beats[0] + "," + beats[0], beats[0] + "," + global[0], "bad", beats[0] + ","} {
+		if _, e := parseBrutalBeatNames(raw, global, ""); e == nil {
+			t.Fatal("accepted invalid heartbeat set", raw)
+		}
+	}
+	if _, e := parseBrutalBeatNames(beats[0]+","+beats[1], global, names[7]); e == nil {
+		t.Fatal("multi display gesture takeover accepted")
+	}
+	if _, e := parseBrutalBeatNames(beats[0], global, names[7]); e != nil {
+		t.Fatal("single display gesture contract rejected", e)
+	}
+}

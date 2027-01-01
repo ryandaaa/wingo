@@ -42,3 +42,5 @@ func RunBrutalWithGestures(int, bool, bool) error {
 func CheckBrutalDisplayTopology() error {
 	return errors.New("WinGo display check runs on Windows only")
 }
+
+func RunBrutalGuardedAll(bool) error { return errors.New("WinGo temporary shell runs on Windows only") }

@@ -45,7 +45,7 @@ func stockExplorerPath() (string, error) {
 	return filepath.Join(root, "explorer.exe"), nil
 }
 
-func askBrutalConsent(registryGuarded, gestureOpt bool) bool {
+func askBrutalConsent(registryGuarded, gestureOpt, multi bool) bool {
 	title, _ := windows.UTF16PtrFromString("WinGo Bloom — temporary shell")
 	text := "Temporarily stop the Windows Explorer desktop and taskbar?\r\n\r\nFinish or cancel any Explorer file transfers and close its folder windows first. WinGo will not change the logon shell, registry or startup settings. Other apps stay open. WinGo reserves the thin top bar area for this session; recovery restores the original work area.\r\n\r\nReturn with Win+R and explorer.exe, Ctrl+Alt+R, or Ctrl+Alt+Shift+F12. If WinGo fails, Ctrl+Shift+Esc > Run new task > explorer.exe. An independent recovery process watches WinGo. If Windows restarts Explorer automatically, WinGo returns to safe mode.\r\n\r\nThis experimental mode has not been tested on your machine. Continue?"
 	if registryGuarded {
@@ -55,6 +55,9 @@ func askBrutalConsent(registryGuarded, gestureOpt bool) bool {
 	if gestureOpt {
 		text = strings.Replace(text, "logon shell, registry or startup settings", "logon shell or startup settings", 1)
 		text = "The experimental gesture option may temporarily change only the current user's three-finger settings after a separate read-only physical test. Their original values and cache recovery are guarded by WinGo. Two- and four-finger settings stay unchanged; Restore WinGo gestures.cmd can recover a pending backup.\r\n\r\n" + text
+	}
+	if multi {
+		text = "EXPERIMENTAL ALL-DISPLAY MODE: all active displays must be covered by WinGo. Any missing surface, heartbeat, work-area verification or display change returns the entire session to Windows. Three/four-finger takeover remains disabled. Use a spare machine or disposable account; physical multi-display behavior is not yet verified.\r\n\r\n" + text
 	}
 	body, _ := windows.UTF16PtrFromString(text)
 	// YES/NO, warning icon, second/default No, foreground.
@@ -226,26 +229,41 @@ func restoreStockExplorer() error {
 	return errors.New("Explorer did not become ready. Press Ctrl+Shift+Esc, Run new task, explorer.exe")
 }
 
+func parseBrutalBeatNames(raw string, globals []string, gesture string) ([]string, error) {
+	beats := strings.Split(raw, ",")
+	if len(beats) < 1 || len(beats) > 4 || gesture != "" && len(beats) != 1 {
+		return nil, errors.New("invalid display heartbeat set")
+	}
+	seen := map[string]bool{}
+	names := append(append([]string(nil), globals...), beats...)
+	if gesture != "" {
+		names = append(names, gesture)
+	}
+	for _, name := range names {
+		if !validOverlayEvent(name) || seen[name] {
+			return nil, errors.New("Recovery events must be valid and unique")
+		}
+		seen[name] = true
+	}
+	return beats, nil
+}
+
 // Worker starts before the supervisor can stop Explorer. It owns no kill
 // rights, watches exact parent identity and dock heartbeat, and fails open.
 func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName, gestureReadyName, surfaceList, expectedWork string) (result error) {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Recovery must run as the normal Windows user")
 	}
-	if topBarHiddenName == arm || topBarHiddenName == beat || topBarHiddenName == ready || topBarHiddenName == stop || topBarHiddenName == transition || arm == beat || arm == ready || arm == stop || beat == ready || beat == stop || transition == arm || transition == beat || transition == ready || transition == stop {
-		return errors.New("Recovery events must be unique")
-	}
-	if gestureReadyName != "" {
-		if !validOverlayEvent(gestureReadyName) || gestureReadyName == ready || gestureReadyName == stop || gestureReadyName == arm || gestureReadyName == beat || gestureReadyName == transition || gestureReadyName == topBarHiddenName {
-			return errors.New("Invalid or duplicate gesture recovery event")
-		}
+	beatNames, e := parseBrutalBeatNames(beat, []string{ready, stop, arm, transition, topBarHiddenName}, gestureReadyName)
+	if e != nil {
+		return e
 	}
 	if pDPIAwareness.Find() == nil {
 		pDPIAwareness.Call(^uintptr(3))
 	}
-	initialDisplay, displayOK := brutalDisplaySnapshot(monitorDevice)
-	if !displayOK {
-		return errors.New("Temporary shell requires one verified primary display and readable scale/work area")
+	initialDisplays, plan, e := readBrutalDisplayTopology(true)
+	if e != nil || len(plan) != len(beatNames) || !strings.EqualFold(plan[0].Device, monitorDevice) {
+		return errors.New("Temporary shell monitor and heartbeat sets do not match")
 	}
 	p, id, e := requireStockExplorer()
 	if e != nil || p != shellPID || id.Started != shellStarted {
@@ -259,9 +277,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	defer windows.CloseHandle(g.parent)
 	defer windows.CloseHandle(g.stop)
 	refs, e := model.ParseShellSurfaces(surfaceList)
-	if e != nil || len(refs) != 2 {
+	if e != nil || len(refs) != 2*len(beatNames) {
 		windows.CloseHandle(g.ready)
-		return errors.New("Temporary shell requires the exact two single-display surfaces")
+		return errors.New("Temporary shell requires the exact dock and desktop for every display")
 	}
 	var surfaceHandles []windows.Handle
 	defer func() {
@@ -287,12 +305,20 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		return e
 	}
 	defer windows.CloseHandle(armHandle)
-	beatHandle, e := openBrutalEvent(beat, windows.SYNCHRONIZE|windows.EVENT_MODIFY_STATE)
-	if e != nil {
-		windows.CloseHandle(g.ready)
-		return e
+	var beatHandles []windows.Handle
+	defer func() {
+		for _, h := range beatHandles {
+			windows.CloseHandle(h)
+		}
+	}()
+	for _, name := range beatNames {
+		h, e := openBrutalEvent(name, windows.SYNCHRONIZE|windows.EVENT_MODIFY_STATE)
+		if e != nil {
+			windows.CloseHandle(g.ready)
+			return e
+		}
+		beatHandles = append(beatHandles, h)
 	}
-	defer windows.CloseHandle(beatHandle)
 	transitionDone, e := openBrutalEvent(transition, windows.SYNCHRONIZE)
 	if e != nil {
 		windows.CloseHandle(g.ready)
@@ -363,7 +389,7 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		}
 	}
 	originalArrange, metricsOK := readMinimizedArrange()
-	workLease := newTopBarWorkLeaseSet([]monitorChoice{initialDisplay})
+	workLease := newTopBarWorkLeaseSet(initialDisplays)
 	if !workLease.valid() || expectedWork == "" || workLease.fingerprint() != expectedWork {
 		windows.CloseHandle(g.ready)
 		return errors.New("Supervisor and recovery worker did not agree on the original display work area")
@@ -378,7 +404,7 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		windows.CloseHandle(g.ready)
 		return errors.New("Temporary shell surfaces changed before activation")
 	}
-	if !sameBrutalDisplay(initialDisplay) {
+	if !sameBrutalDisplays(initialDisplays) {
 		windows.CloseHandle(g.ready)
 		return errors.New("Display configuration changed before temporary shell activation")
 	}
@@ -401,20 +427,22 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	if metricsOK {
 		setMinimizedHidden(true)
 	}
-	watch, _ := model.NewTemporaryShellFleetWatch(1, time.Now())
+	watch, _ := model.NewTemporaryShellFleetWatch(len(beatHandles), time.Now())
 	reason := ""
 	lastDisplayCheck := time.Time{}
-	waitHandles := append([]windows.Handle{g.parent, g.stop, beatHandle}, surfaceHandles...)
+	waitHandles := append([]windows.Handle{g.parent, g.stop}, beatHandles...)
+	surfaceStart := uint32(len(waitHandles))
+	waitHandles = append(waitHandles, surfaceHandles...)
 	for {
 		status, e := windows.WaitForMultipleObjects(waitHandles, false, 750)
-		if e == nil && status >= windows.WAIT_OBJECT_0+3 && status < windows.WAIT_OBJECT_0+uint32(len(waitHandles)) {
+		if e == nil && status >= windows.WAIT_OBJECT_0+surfaceStart && status < windows.WAIT_OBJECT_0+uint32(len(waitHandles)) {
 			reason = "WinGo desktop or top bar exited"
 			break
 		}
 		displayCheckDue := time.Since(lastDisplayCheck) >= 750*time.Millisecond
 		if displayCheckDue {
 			lastDisplayCheck = time.Now()
-			if !sameBrutalDisplay(initialDisplay) {
+			if !sameBrutalDisplays(initialDisplays) {
 				reason = "Display configuration changed; returning to Windows"
 				break
 			}
@@ -431,9 +459,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			setMinimizedHidden(true)
 		}
 		heartbeatIndex := -1
-		if status == windows.WAIT_OBJECT_0+2 {
-			heartbeatIndex = 0
-			_ = windows.ResetEvent(beatHandle)
+		if status >= windows.WAIT_OBJECT_0+2 && status < windows.WAIT_OBJECT_0+surfaceStart {
+			heartbeatIndex = int(status - windows.WAIT_OBJECT_0 - 2)
+			_ = windows.ResetEvent(beatHandles[heartbeatIndex])
 		}
 		// A briefly missing shell window before the original process actually
 		// exits must not be mistaken for a restarted Explorer.
@@ -519,11 +547,14 @@ func (h *host) brutalPreflight() error {
 	if !h.state.OverlayBrutal || !h.state.IndependentDock() {
 		return nil
 	}
-	// Emergency chords remain independent of the optional global shortcuts.
-	for _, v := range []struct{ id, mods, key uintptr }{{brutalFallbackRunID, hkCtrl | hkAlt, 'R'}, {brutalRestoreID, hkCtrl | hkAlt | hkShift, 0x7b}} {
-		if n, _, _ := pRegisterHotkey.Call(h.hwnd, v.id, v.mods|0x4000, v.key); n == 0 {
-			h.brutalCleanup()
-			return errors.New("Emergency recovery shortcut unavailable; Explorer was not stopped")
+	// Emergency chords remain independent of optional global shortcuts.
+	primary := !h.state.OverlayMulti || h.state.OverlayPrimary
+	if primary {
+		for _, v := range []struct{ id, mods, key uintptr }{{brutalFallbackRunID, hkCtrl | hkAlt, 'R'}, {brutalRestoreID, hkCtrl | hkAlt | hkShift, 0x7b}} {
+			if n, _, _ := pRegisterHotkey.Call(h.hwnd, v.id, v.mods|0x4000, v.key); n == 0 {
+				h.brutalCleanup()
+				return errors.New("Emergency recovery shortcut unavailable; Explorer was not stopped")
+			}
 		}
 	}
 	var e error
@@ -537,9 +568,15 @@ func (h *host) brutalPreflight() error {
 		h.brutalCleanup()
 		return e
 	}
-	if e = h.startDockTouchpad(); e != nil {
+	if !primary && h.state.OverlayTouchpadReady != "" {
 		h.brutalCleanup()
-		return e
+		return errors.New("Secondary dock cannot own gestures")
+	}
+	if primary {
+		if e = h.startDockTouchpad(); e != nil {
+			h.brutalCleanup()
+			return e
+		}
 	}
 	return nil
 }
@@ -574,6 +611,17 @@ func (h *host) brutalTick() {
 		_ = brutalSignalStop(h.state)
 		return
 	}
+	if h.state.OverlayMulti && !h.state.OverlayPrimary {
+		if !h.state.BrutalActive && h.brutalIsArmed() && stockShellAbsent() {
+			h.state.BrutalActive = true
+			h.syncTopBarHidden()
+			h.redraw(h.hwnd)
+			if !h.markBrutalDockReady() {
+				_ = brutalSignalStop(h.state)
+			}
+		}
+		return
+	}
 	if h.brutalWinR || !h.brutalIsArmed() || !stockShellAbsent() {
 		return
 	}
@@ -595,11 +643,19 @@ func (h *host) brutalTick() {
 		return
 	}
 	h.state.BrutalActive = true
-
-	_ = windows.SetEvent(h.brutalRunReady)
 	h.state.Status = "Temporary shell active — Win+R, explorer.exe to restore"
 	h.refreshBatteryStatus()
 	h.redraw(h.hwnd)
+	if !h.markBrutalDockReady() {
+		_ = brutalSignalStop(h.state)
+	}
+}
+func (h *host) markBrutalDockReady() bool {
+	if h.layerError != nil || h.layerHidden || !h.state.UsesTopBar() || h.backend != "Layered Win32" || h.frame.Image == nil || h.brutalRunReady == 0 {
+		return false
+	}
+	visible, _, _ := pVisible.Call(h.hwnd)
+	return visible != 0 && windows.SetEvent(h.brutalRunReady) == nil
 }
 func (h *host) brutalShortcutMask() model.ShellChordAction {
 	mask := model.ShellChordStart | model.ShellChordTopBar | model.ShellChordWorkspaces

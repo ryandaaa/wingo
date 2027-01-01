@@ -27,6 +27,7 @@ func main() {
 	overlayAll := flag.Bool("overlay-all", false, "opt-in safe overlay on all active displays, no Explorer changes")
 	overlay := flag.Bool("overlay", false, "opt-in guarded desktop and dock alongside Explorer; never changes Windows logon shell")
 	brutal := flag.Bool("brutal", false, "experimental temporary Explorer stop; requires explicit native confirmation and recovery watchdog")
+	brutalAll := flag.Bool("brutal-all-guarded", false, "experimental separately confirmed all-display temporary shell (2-4 displays, no gestures)")
 	brutalGuarded := flag.Bool("brutal-guarded", false, "experimental WinRust-style temporary AutoRestartShell lease with UAC and durable restore")
 	gestures := flag.Bool("gestures", false, "optional verified temporary three-finger gesture takeover")
 	touchpadPreflight := flag.Bool("touchpad-preflight", false, "internal bounded read-only physical preflight")
@@ -103,7 +104,7 @@ func main() {
 	if *gestures && !(*brutal || *brutalGuarded) {
 		os.Exit(2)
 	}
-	if *brutalTouchpadReady != "" && !(*brutalWatch || (*overlayBrutal && *dock)) {
+	if *brutalTouchpadReady != "" && !(*brutalWatch || (*overlayBrutal && *dock && !*monitorMulti)) {
 		os.Exit(2)
 	}
 	if *touchpadCacheCheck || *touchpadCacheRefresh || *checkTouchpadSettings || *restoreTouchpadSettings {
@@ -184,7 +185,7 @@ func main() {
 		return
 	}
 	count := 0
-	for _, v := range []bool{*files, *studio, *dock, *overlay, *overlayAll, *brutal, *brutalGuarded, *brutalWatch, *desktop, *tasks, *devices, *events, *registryViewer, *disk, *clipboard, *capture, *calc, *photos || *photo != "", *player || *media != "", *notes || *note != "", *archives || *archive != ""} {
+	for _, v := range []bool{*files, *studio, *dock, *overlay, *overlayAll, *brutal, *brutalGuarded, *brutalAll, *brutalWatch, *desktop, *tasks, *devices, *events, *registryViewer, *disk, *clipboard, *capture, *calc, *photos || *photo != "", *player || *media != "", *notes || *note != "", *archives || *archive != ""} {
 		if v {
 			count++
 		}
@@ -212,7 +213,7 @@ func main() {
 		}
 		return
 	}
-	if *overlay || *overlayAll || *brutal || *brutalGuarded {
+	if *overlay || *overlayAll || *brutal || *brutalGuarded || *brutalAll {
 		if *brutalTopBarHidden != "" || *monitorMulti || *monitorPrimary || *windowMonitor != "" || *monitorDevice != "" || *overlayBrutal || *brutalArm != "" || *brutalBeat != "" || *brutalTransition != "" || *brutalRunReady != "" || *brutalShellPID != 0 || *brutalShellStarted != 0 {
 			os.Exit(2)
 		}
@@ -221,7 +222,12 @@ func main() {
 			os.Exit(2)
 		}
 		var err error
-		if *gestures {
+		if *brutalAll {
+			if *monitor != 0 {
+				os.Exit(2)
+			}
+			err = native.RunBrutalGuardedAll(*dark)
+		} else if *gestures {
 			err = native.RunBrutalWithGestures(*monitor, *dark, *brutalGuarded)
 		} else if *brutalGuarded {
 			err = native.RunBrutalGuarded(*monitor, *dark)
@@ -240,7 +246,7 @@ func main() {
 		return
 	}
 	if *desktop || *parent != 0 || *started != 0 || *ready != "" || *stop != "" || *monitorDevice != "" || *monitorMulti || *monitorPrimary {
-		if (*monitorPrimary && !*monitorMulti) || (*overlayBrutal && *monitorMulti) || *windowMonitor != "" || (!*desktop && !*dock) || *monitorDevice == "" || len(*monitorDevice) > 32 || *parent == 0 || *parent > uint(^uint32(0)) || *started == 0 || *ready == "" || *stop == "" || *browse != "" || *sandbox {
+		if (*monitorPrimary && !*monitorMulti) || *windowMonitor != "" || (!*desktop && !*dock) || *monitorDevice == "" || len(*monitorDevice) > 32 || *parent == 0 || *parent > uint(^uint32(0)) || *started == 0 || *ready == "" || *stop == "" || *browse != "" || *sandbox {
 			fmt.Fprintln(os.Stderr, "Overlay children require the verified supervisor")
 			os.Exit(2)
 		}

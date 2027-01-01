@@ -22,6 +22,7 @@ func TestSmokeRequiresExplicitFixtureOnly(t *testing.T) {
 		{"edit real folder", []string{"-files", "-edit-root", "C:\\Users"}, false, false},
 		{"overlay", []string{"-overlay", "-sandbox"}, false, false},
 		{"brutal", []string{"-brutal", "-sandbox"}, false, false},
+		{"guarded all-display brutal", []string{"-brutal-all-guarded", "-sandbox"}, false, false},
 		{"guarded brutal", []string{"-brutal-guarded", "-sandbox"}, false, false},
 		{"registry guard", []string{"-brutal-registry-guard", "-sandbox"}, false, false},
 		{"registry restore", []string{"-restore-shell-settings", "-sandbox"}, false, false},

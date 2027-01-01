@@ -4,7 +4,7 @@ WinGo is an independent native Go implementation, informed by the behavior of Wi
 
 | Area | Implemented or in progress | Validation boundary |
 | --- | --- | --- |
-| Desktop shell | Thin bar, app launcher, search, app groups, recovery, theme | Earlier builds tested on Windows; latest changes need retest; single-display Brutal verifies topology, work area and recovery; multi-display Brutal unavailable |
+| Desktop shell | Thin bar, app launcher, search, app groups, recovery, theme | Earlier builds tested on Windows; latest changes need retest; single-display Brutal verifies topology, work area and recovery; separate guarded 2–4 display experiment requires physical validation |
 | Windows management | MRU Alt+Tab, Dwindle, snap, workspace overview, verified adjacent workspace switches, own-app window memory | Native focus and virtual desktop creation/switching need validation |
 | System controls | Brightness, sound, media, Wi-Fi, Bluetooth, calendar, notifications where supported | Per-device capabilities and permission limitations |
 | Applications | Shortcuts and AppsFolder/UWP activation, bounded icon cache, explicit-app Recent/Frequent destinations | Packaged activation, shell document lists and icons unverified on physical Windows; exact pinned membership unavailable |
@@ -32,7 +32,7 @@ rebuilding separate general-purpose tools instead of finishing the shell.
 Remaining blockers are explicit: real third-party tray registration and
 callbacks with verified sender identity; physical three-finger operation and
 recovery plus verified four-finger mapping; actual per-app jump-list
-availability and reliable pinned membership; full multi-display temporary
-shell coordination (the read-only exact topology planner is groundwork only); and real laptop regression/performance tests. Production
+availability and reliable pinned membership; physical multi-display temporary
+shell coordination (separate guarded experimental mode; no default activation); and real laptop regression/performance tests. Production
 logon registration is a later, separately guarded stage, not a preview
 requirement or a completed feature.

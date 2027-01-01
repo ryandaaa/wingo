@@ -95,6 +95,7 @@ func RunBrutal(index int, dark bool) error {
 func RunBrutalGuarded(index int, dark bool) error {
 	return runOverlayMode(index, dark, true, false, true, false)
 }
+func RunBrutalGuardedAll(dark bool) error { return runOverlayMode(0, dark, true, true, true, false) }
 func RunBrutalWithGestures(index int, dark, registryGuarded bool) error {
 	return runOverlayMode(index, dark, true, false, registryGuarded, true)
 }
@@ -102,8 +103,8 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	if brutal && pDPIAwareness.Find() == nil {
 		pDPIAwareness.Call(^uintptr(3))
 	}
-	if brutal && all {
-		return errors.New("Temporary shell supports one display in this preview")
+	if brutal && all && (!registryGuarded || gestureOpt) {
+		return errors.New("Multi-display temporary shell requires the separate guarded mode without gestures")
 	}
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Run WinGo Overlay as your normal Windows user, not administrator")
@@ -112,18 +113,18 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	if err != nil {
 		return err
 	}
-	var brutalDisplay monitorChoice
+	var brutalDisplays []monitorChoice
 	if brutal {
-		var ok bool
-		brutalDisplay, ok = brutalDisplaySnapshot("")
-		if !ok || index != 0 {
-			return errors.New("Temporary shell requires one verified primary display with readable scale/work area; use normal Overlay for multiple displays")
+		var e error
+		brutalDisplays, _, e = readBrutalDisplayTopology(true)
+		if e != nil || index != 0 || (!all && len(brutalDisplays) != 1) || (all && len(brutalDisplays) < 2) {
+			return errors.New("Temporary shell requires verified scale/work area and the correct display count (one for ordinary Brutal, two to four for guarded all-displays)")
 		}
 		if e := verifyNoPendingBrutalRecovery(); e != nil {
 			return e
 		}
 	}
-	if brutal && !askBrutalConsent(registryGuarded, gestureOpt) {
+	if brutal && !askBrutalConsent(registryGuarded, gestureOpt, all) {
 		return nil
 	}
 	sessionLock, err := overlayMutex("ShellSession", "current-session")
@@ -145,7 +146,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	for _, m := range monitors {
 		displays = append(displays, model.OverlayDisplay{Device: m.Device, Primary: m.Info.Flags&1 != 0})
 	}
-	if brutal && (!model.SingleBrutalDisplay(displays, len(displays), brutalDisplay.Device) || monitors[0].Info.Monitor != brutalDisplay.Info.Monitor || !sameBrutalDisplay(brutalDisplay)) {
+	if brutal && !sameBrutalDisplays(brutalDisplays) {
 		return errors.New("Display configuration changed; Windows Explorer was not stopped")
 	}
 	targets, err := model.PlanOverlayDisplays(displays, index, all)
@@ -153,6 +154,9 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		return err
 	}
 	multi := len(targets) > 1
+	if brutal && len(targets) != len(brutalDisplays) {
+		return errors.New("Temporary shell would leave an active display uncovered")
+	}
 	var pixels int64
 	for _, target := range targets {
 		a := monitors[target.Index].Info.Monitor
@@ -187,8 +191,10 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	if err != nil {
 		return err
 	}
-	var armName, beatName, runReadyName, transitionName, topBarHiddenName string
-	var arm, beat, runReady, transitionDone, topBarHidden windows.Handle
+	var armName, transitionName, topBarHiddenName string
+	var arm, transitionDone, topBarHidden windows.Handle
+	var beatNames, runReadyNames, desktopReadyNames []string
+	var runReadyHandles []windows.Handle
 	var gestureReadyName string
 	var gestureReady windows.Handle
 	var watchDone chan error
@@ -203,7 +209,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	watchConsumed := false
 	if brutal {
 		originalArrange, metricsOK := readMinimizedArrange()
-		workLease = newTopBarWorkLeaseSet([]monitorChoice{brutalDisplay})
+		workLease = newTopBarWorkLeaseSet(brutalDisplays)
 		if !workLease.valid() {
 			return errors.New("Could not verify original display work area; Explorer was not stopped")
 		}
@@ -212,16 +218,28 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			return err
 		}
 		defer windows.CloseHandle(arm)
-		beatName, beat, err = newOverlayEvent()
-		if err != nil {
-			return err
+		for range targets {
+			name, beat, e := newOverlayEvent()
+			if e != nil {
+				return e
+			}
+			defer windows.CloseHandle(beat)
+			beatNames = append(beatNames, name)
+			name, runReady, e := newOverlayEvent()
+			if e != nil {
+				return e
+			}
+			defer windows.CloseHandle(runReady)
+			runReadyNames = append(runReadyNames, name)
+			runReadyHandles = append(runReadyHandles, runReady)
+			name, desktopReady, e := newOverlayEvent()
+			if e != nil {
+				return e
+			}
+			defer windows.CloseHandle(desktopReady)
+			desktopReadyNames = append(desktopReadyNames, name)
+			runReadyHandles = append(runReadyHandles, desktopReady)
 		}
-		defer windows.CloseHandle(beat)
-		runReadyName, runReady, err = newOverlayEvent()
-		if err != nil {
-			return err
-		}
-		defer windows.CloseHandle(runReady)
 		transitionName, transitionDone, err = newOverlayEvent()
 		if err != nil {
 			return err
@@ -304,7 +322,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		}()
 	}
 	exits := make(chan error, 2*len(targets))
-	launch := func(mode string, target model.OverlayDisplayTarget) error {
+	launch := func(mode string, target model.OverlayDisplayTarget, slot int) error {
 		readyName, ready, err := newOverlayEvent()
 		if err != nil {
 			return err
@@ -318,7 +336,11 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 			}
 		}
 		if brutal {
-			args = append(args, "-overlay-brutal", "-brutal-arm", armName, "-brutal-beat", beatName, "-brutal-run-ready", runReadyName, "-brutal-topbar-hidden", topBarHiddenName)
+			activationReady := runReadyNames[slot]
+			if mode == "-overlay-desktop" {
+				activationReady = desktopReadyNames[slot]
+			}
+			args = append(args, "-overlay-brutal", "-brutal-arm", armName, "-brutal-beat", beatNames[slot], "-brutal-run-ready", activationReady, "-brutal-topbar-hidden", topBarHiddenName)
 			if gestureOpt && mode == "-dock" {
 				args = append(args, "-brutal-touchpad-ready", gestureReadyName)
 			}
@@ -334,10 +356,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		if brutal {
 			childPID := uint32(cmd.Process.Pid)
 			id := processWindowIdentity(childPID)
-			role := "desktop"
-			if mode == "-dock" {
-				role = "dock"
-			}
+			role := model.ShellSurfaceRole(mode == "-dock", slot, len(targets))
 			ref := model.SurfaceProcessRef{Role: role, PID: childPID, Started: id.Started}
 			handle, e := openShellSurface(ref, pid, self.Started)
 			if e != nil {
@@ -373,13 +392,13 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		return errors.New("Overlay surface did not become ready; normal Windows remains available")
 	}
 	// Recovery tray must exist before the desktop can become visible.
-	for _, target := range targets {
-		if err = launch("-dock", target); err != nil {
+	for slot, target := range targets {
+		if err = launch("-dock", target, slot); err != nil {
 			return err
 		}
 	}
-	for _, target := range targets {
-		if err = launch("-overlay-desktop", target); err != nil {
+	for slot, target := range targets {
+		if err = launch("-overlay-desktop", target, slot); err != nil {
 			return err
 		}
 	}
@@ -398,7 +417,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	if e != nil || !allShellSurfacesAlive(surfaceHandles) {
 		return errors.New("Temporary shell surfaces did not remain ready")
 	}
-	watchArgs := []string{"-brutal-watch", "-overlay-parent", strconv.FormatUint(uint64(pid), 10), "-overlay-started", strconv.FormatUint(self.Started, 10), "-overlay-ready", watchName, "-overlay-stop", stopName, "-brutal-arm", armName, "-brutal-beat", beatName, "-brutal-transition", transitionName, "-brutal-shell-pid", strconv.FormatUint(uint64(shellPID), 10), "-brutal-shell-started", strconv.FormatUint(shellID.Started, 10), "-overlay-device", targets[0].Device, "-brutal-topbar-hidden", topBarHiddenName, "-brutal-surfaces", encodedSurfaces, "-brutal-workarea", workLease.fingerprint()}
+	watchArgs := []string{"-brutal-watch", "-overlay-parent", strconv.FormatUint(uint64(pid), 10), "-overlay-started", strconv.FormatUint(self.Started, 10), "-overlay-ready", watchName, "-overlay-stop", stopName, "-brutal-arm", armName, "-brutal-beat", strings.Join(beatNames, ","), "-brutal-transition", transitionName, "-brutal-shell-pid", strconv.FormatUint(uint64(shellPID), 10), "-brutal-shell-started", strconv.FormatUint(shellID.Started, 10), "-overlay-device", targets[0].Device, "-brutal-topbar-hidden", topBarHiddenName, "-brutal-surfaces", encodedSurfaces, "-brutal-workarea", workLease.fingerprint()}
 	if e = verifyNoPendingBrutalRecovery(); e != nil {
 		return e
 	}
@@ -523,6 +542,20 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		return e
 	default:
 	}
+	if registryGuarded {
+		if e = checkShellRegistryGuard(registryGuard); e != nil {
+			return e
+		}
+		if eventIsSet(stopEvent) {
+			return errors.New("Temporary shell canceled")
+		}
+	}
+	if !allShellSurfacesAlive(surfaceHandles) {
+		return errors.New("A WinGo surface exited; Windows Explorer was not stopped")
+	}
+	if !sameBrutalDisplays(brutalDisplays) || newTopBarWorkLeaseSet(brutalDisplays).fingerprint() != workLease.fingerprint() {
+		return errors.New("Display or original work area changed; Windows Explorer was not stopped")
+	}
 	if e = windows.SetEvent(arm); e != nil {
 		return e
 	}
@@ -538,19 +571,8 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		return e
 	default:
 	}
-	if registryGuarded {
-		if e = checkShellRegistryGuard(registryGuard); e != nil {
-			return e
-		}
-		if eventIsSet(stopEvent) {
-			return errors.New("Temporary shell canceled")
-		}
-	}
-	if !allShellSurfacesAlive(surfaceHandles) {
-		return errors.New("A WinGo surface exited; Windows Explorer was not stopped")
-	}
-	if !sameBrutalDisplay(brutalDisplay) || newTopBarWorkLeaseSet([]monitorChoice{brutalDisplay}).fingerprint() != workLease.fingerprint() {
-		return errors.New("Display or original work area changed; Windows Explorer was not stopped")
+	if !allShellSurfacesAlive(surfaceHandles) || !sameBrutalDisplays(brutalDisplays) {
+		return errors.New("Display or surface changed during activation; Explorer was not stopped")
 	}
 	// This is the only stock process termination path, after explicit consent
 	// and readiness. Never repeat it even if Windows restarts Explorer.
@@ -567,8 +589,15 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	}
 	// Require the actual Win+R registration; fallback was registered before
 	// the stop. If Windows reserves Win+R, abort and recover.
-	if e = waitForReady(runReady, 8*time.Second); e != nil {
-		return e
+	deadline := time.Now().Add(8 * time.Second)
+	for _, ready := range runReadyHandles {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return errors.New("A WinGo display did not finish activation")
+		}
+		if e = waitForReady(ready, remaining); e != nil {
+			return e
+		}
 	}
 	select {
 	case e := <-exits:
@@ -729,6 +758,24 @@ func (h *host) alignOverlayDesktop() error {
 			flags := uintptr(0x0010 | 0x0040 | 0x0200)
 			if ok, _, e := pSetWindowPos.Call(h.hwnd, 1, uintptr(int64(area.L)), uintptr(int64(area.T)), uintptr(area.R-area.L), uintptr(area.B-area.T), flags); ok == 0 {
 				return fmt.Errorf("Temporary desktop position: %w", e)
+			}
+			if !h.brutalDesktopReady && stockShellAbsent() {
+				var current rect
+				got, _, _ := pWindowRect.Call(h.hwnd, uintptr(unsafe.Pointer(&current)))
+				visible, _, _ := pVisible.Call(h.hwnd)
+				if got == 0 || current != area || visible == 0 {
+					return errors.New("Temporary desktop geometry could not be verified")
+				}
+				ready, e := openBrutalEvent(h.state.OverlayRunReady, windows.EVENT_MODIFY_STATE)
+				if e != nil {
+					return e
+				}
+				e = windows.SetEvent(ready)
+				windows.CloseHandle(ready)
+				if e != nil {
+					return e
+				}
+				h.brutalDesktopReady = true
 			}
 			return nil
 		}

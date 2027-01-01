@@ -144,12 +144,28 @@ func brutalDisplaySnapshot(expected string) (monitorChoice, bool) {
 	return monitors[0], true
 }
 func sameBrutalDisplay(initial monitorChoice) bool {
+	return sameBrutalDisplays([]monitorChoice{initial})
+}
+func sameBrutalDisplays(initial []monitorChoice) bool {
 	monitors, plan, e := readBrutalDisplayTopology(false)
-	if e != nil || len(plan) != 1 {
+	if e != nil || len(plan) != len(initial) || len(initial) < 1 {
 		return false
 	}
-	m := monitors[0]
-	return m.Handle == initial.Handle && model.SameBrutalMonitorTopology([]model.BrutalMonitor{{Device: initial.Device, Primary: initial.Info.Flags&1 != 0, Bounds: asBounds(initial.Info.Monitor), Work: asBounds(initial.Info.Work), TopBarPixels: initial.TopBarPixels}}, plan)
+	specs := make([]model.BrutalMonitor, 0, len(initial))
+	for _, prior := range initial {
+		found := false
+		for _, live := range monitors {
+			if strings.EqualFold(live.Device, prior.Device) && live.Handle == prior.Handle {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+		specs = append(specs, model.BrutalMonitor{Device: prior.Device, Primary: prior.Info.Flags&1 != 0, Bounds: asBounds(prior.Info.Monitor), Work: asBounds(prior.Info.Work), TopBarPixels: prior.TopBarPixels})
+	}
+	return model.SameBrutalMonitorTopology(specs, plan)
 }
 
 // CheckBrutalDisplayTopology only reads display/stock shell geometry.
@@ -174,7 +190,7 @@ func CheckBrutalDisplayTopology() error {
 			fmt.Fprintf(&report, "\r\n%s %dx%d (%s)\r\nTop bar: %d physical pixels\r\nWork area: %d, %d to %d, %d\r\n", role, m.Bounds.Right-m.Bounds.Left, m.Bounds.Bottom-m.Bounds.Top, m.Device, m.TopBarPixels, m.Work.Left, m.Work.Top, m.Work.Right, m.Work.Bottom)
 		}
 		if len(plan) != 1 {
-			report.WriteString("\r\nUse normal All Displays Overlay. Multi-display Brutal is not enabled.")
+			report.WriteString("\r\nUse normal All Displays Overlay. All-display Guarded Brutal is separate and experimental; its physical multi-display recovery is unverified.")
 		} else if _, _, e := requireStockExplorer(); e != nil {
 			report.WriteString("\r\nStock Explorer not verified. Current geometry only; run this check from restored Windows before trying Brutal.")
 		} else if lease := newTopBarWorkLease(plan[0].Device); !lease.matchesInitial(monitors[0]) {
