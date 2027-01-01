@@ -31,6 +31,7 @@ type interactionSmoke struct {
 	returnPending bool
 	findCache     *folderFindCache
 	filesPath     string
+	findResult    string
 }
 
 func (h *host) interactionFail(check string) {
@@ -374,16 +375,48 @@ func (h *host) interactionTick() {
 			return
 		}
 		h.interactionPass("Recursive typing reuses the same bounded index")
-		p := h.state.FolderFind.Rows[0].Path
-		x, y, ok := h.interactionHit("folderfind:select:"+p, .5)
-		if !ok {
+		s.findResult = h.state.FolderFind.Rows[0].Path
+		action := "folderfind:select:" + s.findResult
+		x, y, ok := h.interactionHit(action, .5)
+		if !ok || h.frame.HitAt(float64(x), float64(y)) != action {
 			h.interactionFail("Recursive result hit target")
 			return
 		}
 		h.mouseMessage(0x0205, x, y, 0)
 		pUpdate.Call(h.hwnd)
-		if !h.clickSmoke("menu:folderfind:parent:"+p) || h.state.FolderFind.Active || h.state.Explorer.Tab().Current.Path != filepath.Dir(p) || h.state.Explorer.Tab().Current.Selected != p {
-			h.interactionFail("Open containing folder selects sandbox result")
+		if h.state.FolderFind.Selected != s.findResult || len(h.state.Menu.Items) != 3 {
+			h.interactionFail("Right click opens recursive-result context menu")
+			return
+		}
+		s.stage, s.since = 40, time.Now()
+	case 40:
+		if h.state.Motion.MenuAlpha < .98 {
+			if time.Since(s.since) > 2*time.Second {
+				h.interactionFail("Recursive result context menu did not settle")
+			}
+			return
+		}
+		p := s.findResult
+		action := "menu:folderfind:parent:" + p
+		x, y, ok := h.interactionHit(action, .5)
+		if !ok || h.frame.HitAt(float64(x), float64(y)) != action {
+			h.interactionFail("Containing folder context item is not a visible hit target")
+			return
+		}
+		if !h.clickSmoke(action) {
+			h.interactionFail("Containing folder click target disappeared")
+			return
+		}
+		if h.state.FolderFind.Active {
+			h.interactionFail("Containing folder did not close recursive search: " + h.state.Status)
+			return
+		}
+		if h.state.Explorer.Tab().Current.Path != filepath.Dir(p) {
+			h.interactionFail("Containing folder navigation mismatch")
+			return
+		}
+		if h.state.Explorer.Tab().Current.Selected != p {
+			h.interactionFail("Containing folder did not select verified result")
 			return
 		}
 		h.interactionPass("Open containing folder selects sandbox result")
