@@ -68,9 +68,9 @@ func MergeInstalledApps(base, shortcuts, packaged []App) []App {
 		names[k] = true
 		result = append(result, a)
 	}
-	// Studio has the Settings launch alias and Calendar is a built-in
+	// Settings is the native Windows launcher alias; Calendar is a built-in
 	// action. Neither may be shadowed by an enumerated package.
-	names["settings"], names["calendar"] = true, true
+	names["settings"], names["windows settings"], names["calendar"] = true, true, true
 	for name := range internalAppIDs {
 		names[strings.ToLower(name)] = true
 	}

@@ -3,11 +3,55 @@
 package native
 
 import (
-	"github.com/ryandaaa/wingo/internal/model"
+	"runtime"
+	"syscall"
+	"time"
 	"unsafe"
+
+	"github.com/ryandaaa/wingo/internal/model"
 )
 
 var pMinimizedSPI = user32.NewProc("SystemParametersInfoW")
+var pArrangeIconicWindows = user32.NewProc("ArrangeIconicWindows")
+var pIconicDesktop = user32.NewProc("GetDesktopWindow")
+
+type minimizedStubScan struct {
+	monitors []monitorChoice
+	windows  []uintptr
+}
+
+var minimizedStubScans callbackRegistry[minimizedStubScan]
+var minimizedStubCallback = syscall.NewCallback(func(hwnd, data uintptr) uintptr {
+	scan, ok := minimizedStubScans.get(data)
+	if !ok || len(scan.windows) >= 256 {
+		return 0
+	}
+	if z, _, _ := pIsIconic.Call(hwnd); z == 0 {
+		return 1
+	}
+	if !windowCandidate(hwnd) {
+		return 1
+	}
+	var r rect
+	if n, _, _ := pWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r))); n == 0 {
+		return 1
+	}
+	for _, m := range scan.monitors {
+		if model.MinimizedCaptionStub(true, asBounds(r), asBounds(m.Info.Monitor)) {
+			scan.windows = append(scan.windows, hwnd)
+			break
+		}
+	}
+	return 1
+})
+
+func visibleMinimizedStubs(monitors []monitorChoice) []uintptr {
+	scan := &minimizedStubScan{monitors: monitors}
+	token := minimizedStubScans.add(scan)
+	defer minimizedStubScans.remove(token)
+	pEnumWindows.Call(minimizedStubCallback, token)
+	return scan.windows
+}
 
 type minimizedMetrics struct {
 	Size                             uint32
@@ -34,34 +78,81 @@ func setMinimizedHidden(hide bool) {
 	pMinimizedSPI.Call(0x2c, uintptr(m.Size), uintptr(unsafe.Pointer(&m)), 0)
 }
 func (h *host) hideMinimizedCaptionStubs() {
-	if !h.state.IndependentDock() || !h.state.BrutalActive || h.smoke != nil {
+	if !h.state.IndependentDock() || !h.state.BrutalActive || h.smoke != nil ||
+		(h.state.OverlayMulti && !h.state.OverlayPrimary) || time.Since(h.minimizedArrangeLast) < time.Second ||
+		!h.minimizedArrangeBusy.CompareAndSwap(false, true) {
 		return
 	}
-	info, e := h.dockArea()
-	if e != nil {
-		return
-	}
-	for _, w := range h.windows {
-		if !w.Minimized || !w.Identity.Valid() || !sameSession(w.Identity.PID) {
-			continue
+	h.minimizedArrangeLast = time.Now()
+	device, multi := h.dockMonitor.Device, h.state.OverlayMulti
+	go func() {
+		defer h.minimizedArrangeBusy.Store(false)
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		if !stockShellAbsent() {
+			return
 		}
-		if iconic, _, _ := pIsIconic.Call(w.Handle); iconic == 0 {
-			continue
+		monitors := listMonitors()
+		if !multi {
+			m, e := monitorByDevice(device)
+			if e != nil {
+				return
+			}
+			monitors = []monitorChoice{m}
 		}
-		var r rect
-		if ok, _, _ := pWindowRect.Call(w.Handle, uintptr(unsafe.Pointer(&r))); ok == 0 || !model.MinimizedCaptionStub(true, asBounds(r), asBounds(info.Monitor)) {
-			continue
+		if len(monitors) == 0 || len(monitors) > 4 {
+			return
 		}
-		if !w.Identity.Equal(readWindowIdentity(w.Handle, nil)) || !tileSameUser(w.Identity.PID) {
-			continue
+		// Detect actual caption stubs, independent of titles, app catalog,
+		// monitor-association guesses or the last window discovery snapshot.
+		stubs := visibleMinimizedStubs(monitors)
+		if len(stubs) == 0 {
+			return
 		}
-		// Recheck after identity lookup, then move only the minimized shell
-		// caption offscreen, as the stock taskbar would. Windows retains
-		// the separate normal/restored position.
-		if iconic, _, _ := pIsIconic.Call(w.Handle); iconic == 0 {
-			continue
+		// Use the documented Windows iconic-window arrangement API when the
+		// watchdog's session-only ARW_HIDE bit is confirmed. This runs on
+		// one worker: a stalled target must not block the shell or recovery.
+		if flags, ok := readMinimizedArrange(); ok && flags&model.MinimizedHideFlag != 0 && stockShellAbsent() {
+			if desktop, _, _ := pIconicDesktop.Call(); desktop != 0 {
+				pArrangeIconicWindows.Call(desktop)
+			}
 		}
-		x, y := int32(-32000), int32(-32000)
-		pSetWindowPos.Call(w.Handle, 0, uintptr(int64(x)), uintptr(int64(y)), 0, 0, 0x0001|0x0004|0x0010|0x4000)
-	}
+		if !stockShellAbsent() {
+			return
+		}
+		// Reobserve after OS arrangement and only move still-visible iconic
+		// captions with exact ordinary window identities. Never hide a
+		// normal/restored window or change its restore placement.
+		for _, hwnd := range visibleMinimizedStubs(monitors) {
+			id := readWindowIdentity(hwnd, nil)
+			if !id.Valid() || !sameSession(id.PID) || !ordinaryCloseProcess(id) || !sameCloseClass(id.Class) {
+				continue
+			}
+			if z, _, _ := pIsIconic.Call(hwnd); z == 0 {
+				continue
+			}
+			if !stockShellAbsent() || !id.Equal(readWindowIdentity(hwnd, nil)) {
+				continue
+			}
+			var r rect
+			if n, _, _ := pWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r))); n == 0 {
+				continue
+			}
+			visible := false
+			for _, m := range monitors {
+				if model.MinimizedCaptionStub(true, asBounds(r), asBounds(m.Info.Monitor)) {
+					visible = true
+					break
+				}
+			}
+			if !visible {
+				continue
+			}
+			if z, _, _ := pIsIconic.Call(hwnd); z == 0 {
+				continue
+			}
+			x, y := int32(-32000), int32(-32000)
+			pSetWindowPos.Call(hwnd, 0, uintptr(int64(x)), uintptr(int64(y)), 0, 0, 0x0001|0x0004|0x0010|0x4000)
+		}
+	}()
 }

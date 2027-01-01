@@ -458,10 +458,13 @@ func (h *host) systemAction(a string) bool {
 		return true
 	}
 	if v, ok := strings.CutPrefix(a, "system-settings:"); ok {
-		allowed := map[string]bool{"network-wifi": true, "bluetooth": true, "network-vpn": true, "powersleep": true, "sound": true, "display": true, "network-airplanemode": true, "privacy-location": true, "nightlight": true, "notifications": true, "batterysaver": true, "easeofaccess": true, "easeofaccess-keyboard": true, "easeofaccess-narrator": true, "easeofaccess-magnifier": true}
-		if allowed[v] {
-			if err := shellOpen("ms-settings:"+v, h.hwnd); err != nil {
+		if target, ok := model.NativeSettingsURI(v); ok {
+			if err := shellOpen(target, h.hwnd); err != nil {
 				h.state.Status = err.Error()
+			} else {
+				h.state.Panel = ""
+				h.state.Focus = ""
+				h.state.Status = ""
 			}
 		}
 		return true

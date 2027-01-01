@@ -263,12 +263,17 @@ func (c *canvas) device() {
 					ic = "check"
 				}
 				c.icon(ic, x+5, y+8, 19, c.p.Ink)
-				c.txt(c.ellipsis(v.Name, w-40, 14, 400), x+36, y+22, 14, 400, c.p.Ink)
-				c.hit(model.Rect{X: x, Y: y, W: w, H: 40}, "system-settings:bluetooth", v.Name)
+				c.opticalText(c.ellipsis(v.Name, w-188, 14, 400), x+36, y+20, 14, 400, c.p.Ink)
+				c.hit(model.Rect{X: x, Y: y, W: w - 145, H: 40}, "system-settings:bluetooth", v.Name)
+				if v.Connected {
+					c.opticalText("Connected", x+w-8-c.measure("Connected", 12, 400), y+20, 12, 400, c.p.Sub)
+				} else {
+					c.button(model.Rect{X: x + w - 145, Y: y + 3, W: 145, H: 34}, "system-settings:bluetooth", "Connect in Settings", "", c.p.Paper)
+				}
 				y += 41
 			}
 		}
-		c.button(model.Rect{X: x, Y: r.Bottom() - 46, W: w - 48, H: 35}, "system-settings:bluetooth", "Bluetooth settings", "settings", c.p.Paper)
+		c.button(model.Rect{X: x, Y: r.Bottom() - 46, W: w - 48, H: 35}, "system-settings:bluetooth", "Windows Bluetooth settings", "settings", c.p.Paper)
 		c.button(model.Rect{X: x + w - 42, Y: r.Bottom() - 46, W: 40, H: 35}, "bluetooth:refresh", "", "refresh-cw", c.p.Paper)
 	case "VPN":
 		vpn := c.s.Devices.VPN

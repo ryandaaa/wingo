@@ -210,7 +210,7 @@ func (h *host) initApps() {
 	h.state.NativeIcons = map[string]image.Image{}
 	h.state.Running = map[string]bool{}
 	// The standalone preview always owns Files/Studio; installed applications use real shortcuts.
-	apps := []model.App{h.state.App("Files"), h.state.App("Studio"), h.state.App("Calculator"), h.state.App("Photos"), h.state.App("Notes"), h.state.App("Archives"), h.state.App("Screenshot"), h.state.App("Clipboard"), {Name: "Task Manager", Icon: "monitor", Color: "#a7dcc0"}, {Name: "Device Manager", Icon: "monitor", Color: "#d7c6ff"}, {Name: "Event Viewer", Icon: "activity", Color: "#d7c6ff"}, {Name: "Registry Editor", Icon: "layers", Color: "#d7c6ff"}, {Name: "Disk usage", Icon: "monitor", Color: "#d7c6ff"}}
+	apps := []model.App{h.state.App("Files"), h.state.App("Studio"), h.state.App("Windows Settings"), h.state.App("Calculator"), h.state.App("Photos"), h.state.App("Notes"), h.state.App("Archives"), h.state.App("Screenshot"), h.state.App("Clipboard"), {Name: "Task Manager", Icon: "monitor", Color: "#a7dcc0"}, {Name: "Device Manager", Icon: "monitor", Color: "#d7c6ff"}, {Name: "Event Viewer", Icon: "activity", Color: "#d7c6ff"}, {Name: "Registry Editor", Icon: "layers", Color: "#d7c6ff"}, {Name: "Disk usage", Icon: "monitor", Color: "#d7c6ff"}}
 	h.state.Apps = apps
 	h.baseApps = append([]model.App(nil), apps...)
 	h.state.Pinned = []string{"Files", "Studio"}

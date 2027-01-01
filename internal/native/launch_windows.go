@@ -32,6 +32,9 @@ func (h *host) launchSurface(mode string, browse string) bool {
 	return true
 }
 func (h *host) launchInternal(name string) bool {
+	if name == "Windows Settings" || name == "Settings" {
+		return h.systemAction("system-settings:home")
+	}
 	if !h.state.IndependentDock() && !h.state.IndependentDesktop() && !h.state.IndependentWindow() && name != "Notes" && name != "Archives" && name != "Screenshot" && name != "Clipboard" {
 		return false
 	}
@@ -51,7 +54,7 @@ func (h *host) launchInternal(name string) bool {
 		mode = "calc"
 	case "Files":
 		mode = "files"
-	case "Studio", "Settings":
+	case "Studio":
 		mode = "studio"
 	case "Registry Editor":
 		mode = "registry"
@@ -66,7 +69,7 @@ func (h *host) launchInternal(name string) bool {
 	default:
 		return false
 	}
-	if h.state.IndependentWindow() && ((name == "Settings" && h.state.Window == "Studio") || name == h.state.WindowApp()) {
+	if h.state.IndependentWindow() && name == h.state.WindowApp() {
 		h.state.Panel = ""
 		return true
 	}

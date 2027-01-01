@@ -208,7 +208,7 @@ func (c *canvas) quick() {
 	c.icon("battery-medium", x, r.Bottom()-39, 19, c.p.Ink)
 	c.txt(c.ellipsis(c.batteryLabel(), w-100, 12, 620), x+29, r.Bottom()-25, 12, 620, c.p.Sub)
 	c.button(model.Rect{X: r.Right() - 87, Y: r.Bottom() - 46, W: 38, H: 36}, "panel:Edit", "", "pen-line", "")
-	c.button(model.Rect{X: r.Right() - 47, Y: r.Bottom() - 46, W: 38, H: 36}, "app:Studio", "", "settings", "")
+	c.button(model.Rect{X: r.Right() - 47, Y: r.Bottom() - 46, W: 38, H: 36}, "system-settings:home", "", "settings", "")
 }
 func (c *canvas) slider(x, y, w float64, icon, label string, v float64) {
 	c.icon(icon, x, y+8, 22, c.p.Ink)

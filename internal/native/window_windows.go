@@ -231,6 +231,8 @@ type host struct {
 	globalDiscovery                                      bool
 	windowDiscovery                                      windowDiscovery
 	topBarMaximizeAttempts                               map[uintptr]topBarMaximizeAttempt
+	minimizedArrangeBusy                                 atomic.Bool
+	minimizedArrangeLast                                 time.Time
 	windowRefreshTimer                                   bool
 	iconLoader                                           appIconLoader
 	installedAppsResults                                 chan []model.App
