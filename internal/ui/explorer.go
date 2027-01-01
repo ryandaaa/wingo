@@ -463,7 +463,7 @@ func (c *canvas) explorer() {
 	}
 	if c.s.FilesFullscreen {
 		exit := model.Rect{X: r.Right() - 144, Y: r.Bottom() - 27, W: 136, H: 24}
-		c.button(exit, "files:fullscreen", "Exit fullscreen (F11)", "", c.p.Soft)
+		c.button(exit, "files:fullscreen", "Exit fullscreen", "", c.p.Soft)
 		c.rightText(mode, exit.X-12, c.opticalBaseline(r.Bottom()-14, 11, 400), 11, 400, c.p.Sub)
 	} else {
 		c.rightText(mode, r.Right()-16, c.opticalBaseline(r.Bottom()-14, 11, 400), 11, 400, c.p.Sub)

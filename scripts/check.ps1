@@ -48,6 +48,8 @@ if ($env:GITHUB_ACTIONS -eq 'true') {
     if ($rows.Count -ne 8 -or !($rows[0].PSObject.Properties.Name -contains 'private_working_set_MiB') -or !(Test-Path (Join-Path $measureDir[0].FullName 'report.txt'))) {
         throw 'Measurement smoke CSV or report invalid'
     }
+    go test -v -count=1 -timeout 20s ./internal/native -run '^TestFilesFullscreenNativeRoundTrip$'
+    if ($LASTEXITCODE -ne 0) { throw 'Files fullscreen geometry round trip failed' }
     # Read-only storage mapping; no eject/removal test is run on CI disks.
     go test -v ./internal/native -run '^TestReadOnlyRemovableInventoryNative$'
     if ($LASTEXITCODE -ne 0) { throw 'Read-only storage mapping smoke failed' }
