@@ -75,7 +75,8 @@ func (h *host) activateWindow(raw string) bool {
 	if v, _, _ := pIsIconic.Call(w.Handle); v != 0 {
 		pShowAsync.Call(w.Handle, 9)
 	}
-	if v, _, _ := pSetForeground.Call(w.Handle); v == 0 && !trySelectedForeground(w) {
+	pSetForeground.Call(selectedActivationHWND(w))
+	if actual, _, _ := pForeground.Call(); !selectedFocusMatches(w, actual) && !trySelectedForeground(w) {
 		h.state.Status = "Could not focus window. Select it again."
 	}
 	h.state.Panel = ""

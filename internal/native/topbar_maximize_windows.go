@@ -33,6 +33,9 @@ func (h *host) reconcileTopBarMaximized() {
 	if h.topBarMaximizeAttempts == nil {
 		h.topBarMaximizeAttempts = map[uintptr]topBarMaximizeAttempt{}
 	}
+	if h.layoutDialogOpen() {
+		return
+	}
 	seen := make(map[uintptr]bool)
 	for _, w := range h.windows {
 		if h.state.TopBarFullscreenHidden && w.Handle == h.fullscreenForegroundHWND {

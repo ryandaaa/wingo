@@ -10,7 +10,7 @@ WinGo is an independent native Go implementation, informed by the behavior of Wi
 | Applications | Shortcuts and AppsFolder/UWP activation, bounded icon cache, explicit-app Recent/Frequent destinations | Packaged activation, shell document lists and icons unverified on physical Windows; exact pinned membership unavailable |
 | Files | List/grid/columns, vertical tabs, scoped mutation, history, details, verified safe eject action | Windows drag/drop, shell dialogs, removable hardware and edge cases need physical QA |
 | Built-ins | Notes, Photos (native TIFF/ICO and optional installed HEIF codecs), Calculator (standard, scientific, offline converter and exact programmer modes), Task Manager, Disk Usage, Capture, Clipboard and inspection tools | Earlier builds tested; full feature verification incomplete |
-| Tray | Strict model and dormant owner-validated adapter | Live third-party registration/callbacks not enabled |
+| Tray | CP151 opt-in medium-user host and overflow | Native protocol fixtures pass; third-party apps and ordinary-user physical test pending |
 | Touchpad | Verified input decoder, diagnostic, experimental opt-in three-finger session with watchdog recovery | Physical recognition/cache suppression and restoration unverified; four-finger takeover disabled; ordinary modes unchanged |
 | Production logon | Design/readiness gate only | No permanent shell registration or production installation |
 
@@ -31,9 +31,29 @@ desktop fences, plugins, debloat or deep system/security tuning. This avoids
 rebuilding separate general-purpose tools instead of finishing the shell.
 
 Remaining blockers are explicit: real third-party tray registration and
-callbacks with verified sender identity; physical three-finger operation and
+callbacks (legacy sender identity cannot be proved; target identity is checked); physical three-finger operation and
 recovery plus verified four-finger mapping; actual per-app jump-list
 availability and reliable pinned membership; physical multi-display temporary
 shell coordination (separate guarded experimental mode; no default activation); and real laptop regression/performance tests. Production
 logon registration is a later, separately guarded stage, not a preview
 requirement or a completed feature.
+
+## CP152 audit — functional parity, not a visual clone
+
+Reference snapshot: [WinRust f05846e](https://github.com/HuhDept/WinRust/tree/f05846e71c33d0cd3b50700245cf0372109b9af3), especially its component README and native window-management implementation. This is a pinned, reproducible comparison, not a percentage estimate. "Implemented" means source exists; "fixture" means a controlled test, not laptop acceptance.
+
+| Reference capability | WinGo state / next acceptance criterion |
+| --- | --- |
+| Tray / overflow | CP151 optional ordinary-user host and real bitmap grid, native parser and pipe fixtures green. Requires actual registration, callback (left/right/double click) and recovery tests. No claim of authenticated legacy sender, elevated app compatibility, balloon or taskband parity. |
+| App switching / dialogs | MRU, thumbnail switching, explicit foreground selection. CP152 preserves real same-process owned popups and pauses automatic window layout while a modal is open. Test native file pickers, browser sharing consent and app dialogs; never emulate or bypass consent. |
+| Window operations / layouts | Dwindle, close/minimize/maximize/restore, reversible placement journal. Remaining: explicit always-on-top, missing keyboard/layout presets, window movement and independent workspace recovery. |
+| Virtual desktops | OS-backed controls in supported overlay; no fake workspace state under Explorer-free mode. Native service availability and physical gestures remain a boundary. |
+| Search / Run | App/file/content search, settings/commands and calculator; check precise Run history/completion, query exclusions and large-volume latency against reference. |
+| Top bar / notifications | Native utility controls, clock, grouped windows, recent/frequent destinations. Remaining: app progress/attention, exact taskbar pin membership, native notification parity. |
+| Files / desktop | Columns, vertical tabs, selection/copy/move, drag/drop and recycle, safe eject, navigation. Audit batch rename/checksum, right-button drag, network/WSL/cloud/portable device providers and shell context menus individually; require real provider and operation tests. |
+| Task manager / disk | Process tree, performance, startup, disk-usage map. Compare actual counters and scan footprint on same hardware; destructive cleanup/quarantine is not part of current staging. |
+| Settings / shortcuts | Studio, system utilities and Windows Settings entry points. Audit shortcut editor/conflict handling, accessibility and per-display behavior; retain stock dialogs as needed. |
+| Updates / recovery | CP148+ verified-build, side-by-side handoff with pinned watchdog; CP151 adds separately versioned tray protocol. Actual ordinary-user cutover and fail-open recovery remain required. No background SYSTEM updater or permanent shell registration. |
+| Other built-ins | Notes, Calculator, Photos, screenshot, clipboard; Nada/Tonton and 7-Zip Portable are intentional equivalents. Do not add a second audio/video player, archive engine or recording feature. |
+
+The previously stated scope boundary still applies to system/security changes: do not change Defender exclusions, disable services, delete bundled Windows components, or register a permanent login shell as part of this parity audit. Any eventual expansion needs a reversible design and separately authorized transition. The user's 1:1 request means functional coverage is the goal; unimplemented or physically unverified features stay explicitly marked until evidence exists.

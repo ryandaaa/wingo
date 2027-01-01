@@ -263,6 +263,13 @@ func (h *host) updateTiling(force bool) {
 	if !h.state.IndependentDock() || (!h.state.TilingActive && h.state.Panel != "Tiling") {
 		return
 	}
+	// Preserve the placement journal while apps present native dialogs or
+	// fullscreen content. Recompute after the interruption, not during it.
+	if h.state.TilingActive && (h.state.TopBarFullscreenHidden || h.layoutDialogOpen()) {
+		h.tile.signature = ""
+		h.state.TilingStatus = "Paused for fullscreen or application dialog"
+		return
+	}
 	windowsOn, area, errText := h.tileCandidates()
 	if errText != "" {
 		h.state.TilingStatus = errText

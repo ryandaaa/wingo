@@ -73,7 +73,7 @@ func (h *host) restoreStartPriorFocus() {
 		return
 	}
 	for _, w := range h.actionWindows() {
-		if w.Handle == prior && w.Identity.Equal(readWindowIdentity(prior, nil)) && tileSameUser(w.Identity.PID) {
+		if selectedFocusMatches(w, prior) && tileSameUser(w.Identity.PID) {
 			if iconic, _, _ := pIsIconic.Call(prior); iconic == 0 {
 				pSetForeground.Call(prior)
 			}
@@ -90,16 +90,17 @@ func trySelectedForeground(w windowApp) bool {
 	if w.Handle == 0 || !w.Identity.Valid() || !sameSession(w.Identity.PID) || !tileSameUser(w.Identity.PID) || !w.Identity.Equal(readWindowIdentity(w.Handle, nil)) {
 		return false
 	}
-	pSetForeground.Call(w.Handle)
-	if fg, _, _ := pForeground.Call(); fg == w.Handle {
+	target := selectedActivationHWND(w)
+	pSetForeground.Call(target)
+	if fg, _, _ := pForeground.Call(); selectedFocusMatches(w, fg) {
 		return true
 	}
 	if startAttachInput.Find() != nil || startHungWindow.Find() != nil || startProbeWindow.Find() != nil || startBringOwn.Find() != nil {
 		return false
 	}
 	fg, _, _ := pForeground.Call()
-	if fg == 0 || fg == w.Handle {
-		return fg == w.Handle
+	if fg == 0 || fg == target {
+		return selectedFocusMatches(w, fg)
 	}
 	var pid uint32
 	tid, _, _ := pWindowPID.Call(fg, uintptr(unsafe.Pointer(&pid)))
@@ -107,7 +108,7 @@ func trySelectedForeground(w windowApp) bool {
 	if tid == 0 || !sameSession(pid) || !tileSameUser(pid) {
 		return false
 	}
-	for _, hwnd := range []uintptr{fg, w.Handle} {
+	for _, hwnd := range []uintptr{fg, target} {
 		if hung, _, _ := startHungWindow.Call(hwnd); hung != 0 {
 			return false
 		}
@@ -117,9 +118,9 @@ func trySelectedForeground(w windowApp) bool {
 		}
 	}
 	if current, _, _ := pForeground.Call(); current != fg {
-		return current == w.Handle
+		return selectedFocusMatches(w, current)
 	}
-	if !w.Identity.Equal(readWindowIdentity(w.Handle, nil)) {
+	if !w.Identity.Equal(readWindowIdentity(w.Handle, nil)) || selectedActivationHWND(w) != target {
 		return false
 	}
 	attached := false
@@ -133,9 +134,9 @@ func trySelectedForeground(w windowApp) bool {
 		if attached {
 			defer startAttachInput.Call(uintptr(me), tid, 0)
 		}
-		startBringOwn.Call(w.Handle)
-		pSetForeground.Call(w.Handle)
+		startBringOwn.Call(target)
+		pSetForeground.Call(target)
 	}()
 	current, _, _ := pForeground.Call()
-	return current == w.Handle
+	return selectedFocusMatches(w, current)
 }

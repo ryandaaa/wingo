@@ -82,12 +82,5 @@ func (h *host) rememberSwitcherForeground(hwnd uintptr, explicit bool) {
 // top-level card. Treat it as successful only when the verified card identity
 // is the same; an unrelated foreground window never satisfies the selection.
 func (h *host) switcherFocusMatches(target windowApp, actual uintptr) bool {
-	if actual == 0 || target.Handle == 0 {
-		return false
-	}
-	if actual == target.Handle {
-		return true
-	}
-	key := target.Identity.Token(uint64(target.Handle), "")
-	return key != "" && h.switcherKeyForForeground(actual) == key
+	return selectedFocusMatches(target, actual)
 }

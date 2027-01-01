@@ -68,9 +68,10 @@ func (h *host) activateSwitcherTarget(token string) {
 	// First ask Windows for foreground directly; only use shell switch
 	// API if it refused. The responsive input-queue fallback is deferred
 	// until readback so fast successful switches don't attach.
-	accepted, _, _ := pSetForeground.Call(w.Handle)
+	target := selectedActivationHWND(w)
+	accepted, _, _ := pSetForeground.Call(target)
 	if accepted == 0 && pSwitchToWindow.Find() == nil {
-		pSwitchToWindow.Call(w.Handle, 1)
+		pSwitchToWindow.Call(target, 1)
 	}
 	h.switchFocus.Attempts = 1
 	if actual, _, _ := pForeground.Call(); h.switcherFocusMatches(w, actual) {
@@ -124,7 +125,7 @@ func (h *host) tickSwitchFocus() {
 			return
 		}
 	} else {
-		pSetForeground.Call(t.Target.Handle)
+		pSetForeground.Call(selectedActivationHWND(t.Target))
 	}
 	h.switchFocus.Attempts++
 }
