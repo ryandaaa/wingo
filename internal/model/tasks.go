@@ -8,7 +8,7 @@ import (
 )
 
 type Process struct {
-	Name                                            string
+	Name, InternalRole                              string
 	App                                             bool
 	IOBytes                                         uint64
 	IO, Network, GPU                                float64
@@ -80,11 +80,26 @@ func CompareProcesses(old, next ProcessSnapshot) ProcessSnapshot {
 	}
 	return next
 }
+
+// Only a verified WinGo window can supply this role. The executable
+// name is always retained for search, process actions and interpretation.
+func (p Process) PresentationName() string {
+	if p.InternalRole != "" {
+		if title := InternalAppTitle(p.InternalRole); title != p.InternalRole {
+			return title + " (" + p.Name + ")"
+		}
+	}
+	return p.Name
+}
+func (p Process) MatchesTaskQuery(q string) bool {
+	q = strings.ToLower(strings.TrimSpace(q))
+	return strings.Contains(strings.ToLower(p.PresentationName()), q) || strings.Contains(strings.ToLower(p.Name), q) || q != "" && strings.Contains(fmt.Sprint(p.PID), q)
+}
 func (s *State) ProcessRows() []Process {
 	q := strings.ToLower(strings.TrimSpace(s.TaskQuery))
 	var rows []Process
 	for _, p := range s.Tasks.Processes {
-		if strings.Contains(strings.ToLower(p.Name), q) || q != "" && strings.Contains(fmt.Sprint(p.PID), q) {
+		if p.MatchesTaskQuery(q) {
 			rows = append(rows, p)
 		}
 	}
@@ -116,7 +131,7 @@ func (s *State) ProcessRows() []Process {
 				return a.PID < b.PID
 			}
 		}
-		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
+		return strings.ToLower(a.PresentationName()) < strings.ToLower(b.PresentationName())
 	})
 	return rows
 }

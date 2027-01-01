@@ -503,7 +503,7 @@ func (c *canvas) taskProcesses(r model.Rect, colors []string) {
 		}
 		c.rr(x+13+indent, y+9, 27, 27, 9, logoColor)
 		c.icon(ico, x+18+indent, y+14, 17, "#24242b")
-		c.opticalText(c.ellipsis(p.Name, max(16., nameW-62-indent), 14, 400), x+49+indent, y+23, 14, 400, c.p.Ink)
+		c.opticalText(c.ellipsis(p.PresentationName(), max(16., nameW-62-indent), 14, 400), x+49+indent, y+23, 14, 400, c.p.Ink)
 		vals := []float64{p.CPU, float64(p.Memory), p.IO, p.Network, p.GPU}
 		known := []bool{p.CPUKnown, p.MemoryKnown, p.IOKnown, p.NetworkKnown, p.GPUKnown}
 		for i, v := range vals {
@@ -520,7 +520,7 @@ func (c *canvas) taskProcesses(r model.Rect, colors []string) {
 			}
 			c.rightText(c.ellipsis(val, m.W-15, 13, 400), m.Right()-12, c.opticalBaseline(m.Y+19.5, 13, 400), 13, 400, c.p.Ink)
 		}
-		c.hit(q, act, p.Name)
+		c.hit(q, act, p.PresentationName())
 		if treeHit.W > 0 {
 			c.hit(treeHit, "task:tree-node:"+l.tree.Key, map[bool]string{true: "Expand ", false: "Collapse "}[l.tree.Collapsed]+p.Name)
 		}
@@ -696,7 +696,7 @@ func (c *canvas) taskDetail(r model.Rect, colors []string) {
 	}
 	c.rr(x, y, 45, 45, 15, colors[0])
 	c.icon("monitor", x+11, y+11, 23, "#25242a")
-	c.trackedText(c.ellipsis(p.Name, w-20, 19, 630), x, c.opticalBaseline(y+74, 19, 630), 19, 630, -.5, c.p.Ink)
+	c.trackedText(c.ellipsis(p.PresentationName(), w-20, 19, 630), x, c.opticalBaseline(y+74, 19, 630), 19, 630, -.5, c.p.Ink)
 	y += 104
 	c.opticalText(fmt.Sprintf("PID %d", p.PID), x, y, 13, 400, c.p.Sub)
 	c.rightText(fmt.Sprintf("%d threads", p.Threads), x+w, c.opticalBaseline(y, 13, 400), 13, 400, c.p.Sub)

@@ -29,3 +29,22 @@ func TestTaskIOAndIdentity(t *testing.T) {
 		t.Fatal("reused pid attributed I/O")
 	}
 }
+
+func TestTaskRolePreservesExecutableSearchAndIdentity(t *testing.T) {
+	p := Process{Name: "WinGo.exe", PID: 42, Created: 9, InternalRole: "Notes"}
+	if p.PresentationName() != "notes. (WinGo.exe)" {
+		t.Fatal(p.PresentationName())
+	}
+	for _, q := range []string{"notes", "wingo", "42"} {
+		if !p.MatchesTaskQuery(q) {
+			t.Fatalf("query %q did not match", q)
+		}
+	}
+	if p.MatchesTaskQuery("calculator") {
+		t.Fatal("unrelated role matched")
+	}
+	p.InternalRole = "unknown"
+	if p.PresentationName() != "WinGo.exe" {
+		t.Fatal("unknown role shown")
+	}
+}

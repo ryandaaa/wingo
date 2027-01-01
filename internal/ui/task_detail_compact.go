@@ -15,7 +15,7 @@ func (c *canvas) compactTaskDetail(r model.Rect, p model.Process, colors []strin
 		return
 	}
 	x, y, w := r.X+18, r.Y+18, r.W-36
-	c.opticalText(c.ellipsis(p.Name, max(20., w-44), 18, 630), x, y+19, 18, 630, c.p.Ink)
+	c.opticalText(c.ellipsis(p.PresentationName(), max(20., w-44), 18, 630), x, y+19, 18, 630, c.p.Ink)
 	tiny := r.H < 220
 	identityRow := func(cy float64) {
 		c.opticalText(fmt.Sprintf("PID %d", p.PID), x, cy, 12, 400, c.p.Sub)
@@ -120,7 +120,7 @@ func (c *canvas) compactTaskDetail(r model.Rect, p model.Process, colors []strin
 func (c *canvas) wideCompactTaskDetail(r model.Rect, p model.Process, colors []string) {
 	s := c.s
 	x, y, w := r.X+24, r.Y+18, r.W-48
-	c.opticalText(c.ellipsis(p.Name, w-50, 22, 650), x, y+19, 22, 650, c.p.Ink)
+	c.opticalText(c.ellipsis(p.PresentationName(), w-50, 22, 650), x, y+19, 22, 650, c.p.Ink)
 	c.opticalText(fmt.Sprintf("PID %d", p.PID), x, y+47, 13, 400, c.p.Sub)
 	c.opticalText(fmt.Sprintf("%d threads", p.Threads), x+min(145., w*.25), y+47, 13, 400, c.p.Sub)
 	top := y + 72

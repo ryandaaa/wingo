@@ -24,17 +24,81 @@ var pTaskCritical = kernel32.NewProc("IsProcessCritical")
 
 type taskIOCounters struct{ ReadOps, WriteOps, OtherOps, ReadBytes, WriteBytes, OtherBytes uint64 }
 
-var taskVisiblePIDs map[uint32]bool
+type taskWindowObservation struct{ hwnd uintptr }
+
+var taskWindowsContexts callbackRegistry[map[uint32][]taskWindowObservation]
 var taskEnumCallback = syscall.NewCallback(func(hwnd, lparam uintptr) uintptr {
-	v, _, _ := pVisible.Call(hwnd)
-	n, _, _ := pGetWindowTextLen.Call(hwnd)
-	if v != 0 && n > 0 {
-		var pid uint32
-		pWindowPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
-		taskVisiblePIDs[pid] = true
+	windowsByPID, ok := taskWindowsContexts.get(lparam)
+	if !ok {
+		return 0
 	}
+	visible, _, _ := pVisible.Call(hwnd)
+	n, _, _ := pGetWindowTextLen.Call(hwnd)
+	if visible == 0 || n == 0 {
+		return 1
+	}
+	var pid uint32
+	tid, _, _ := pWindowPID.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if tid == 0 || pid == 0 {
+		return 1
+	}
+	// Keep only window handles, not titles. A title is queried later only
+	// after the process image is verified as this exact executable.
+	observations, exists := (*windowsByPID)[pid]
+	if !exists && len(*windowsByPID) >= 8192 {
+		return 1
+	}
+	if len(observations) < 8 {
+		observations = append(observations, taskWindowObservation{hwnd})
+	}
+	(*windowsByPID)[pid] = observations
 	return 1
 })
+
+func taskImagePath(ph windows.Handle) string {
+	var path [32768]uint16
+	n := uint32(len(path))
+	if windows.QueryFullProcessImageName(ph, 0, &path[0], &n) != nil || n == 0 || n >= uint32(len(path)) {
+		return ""
+	}
+	return windows.UTF16ToString(path[:n])
+}
+func verifiedTaskRole(ph windows.Handle, p model.Process, own string, observations []taskWindowObservation) string {
+	if own == "" || p.Created == 0 || !strings.EqualFold(filepath.Base(own), p.Name) {
+		return ""
+	}
+	pid, e := windows.GetProcessId(ph)
+	var create, exit, k, u windows.Filetime
+	if e != nil || pid != p.PID || windows.GetProcessTimes(ph, &create, &exit, &k, &u) != nil || ticks(create) != p.Created || !strings.EqualFold(taskImagePath(ph), own) {
+		return ""
+	}
+
+	role := ""
+	for _, o := range observations {
+		var pid uint32
+		tid, _, _ := pWindowPID.Call(o.hwnd, uintptr(unsafe.Pointer(&pid)))
+		if tid == 0 || pid != p.PID {
+			continue
+		}
+		n, _, _ := pGetWindowTextLen.Call(o.hwnd)
+		if n == 0 || n > 64 {
+			continue
+		}
+		title := windowTitle(o.hwnd)
+		var again uint32
+		tid2, _, _ := pWindowPID.Call(o.hwnd, uintptr(unsafe.Pointer(&again)))
+		if tid2 != tid || again != pid {
+			continue
+		}
+		if name, _, ok := model.InternalAppFromTitle(title); ok {
+			if role != "" && role != name {
+				return ""
+			}
+			role = name
+		}
+	}
+	return role
+}
 
 type memoryStatus struct {
 	Size, Load                                                                            uint32
@@ -44,9 +108,11 @@ type memoryStatus struct {
 func ticks(f windows.Filetime) uint64 { return uint64(f.HighDateTime)<<32 | uint64(f.LowDateTime) }
 func processSnapshot() model.ProcessSnapshot {
 	out := model.ProcessSnapshot{Time: time.Now()}
-	taskVisiblePIDs = map[uint32]bool{}
-	pEnumWindows.Call(taskEnumCallback, 0)
-	defer func() { taskVisiblePIDs = nil }()
+	windowsByPID := map[uint32][]taskWindowObservation{}
+	ctx := taskWindowsContexts.add(&windowsByPID)
+	pEnumWindows.Call(taskEnumCallback, ctx)
+	taskWindowsContexts.remove(ctx)
+	own := taskImagePath(windows.CurrentProcess())
 	var idle, kernel, user windows.Filetime
 	if r, _, _ := pGetSystemTimes.Call(uintptr(unsafe.Pointer(&idle)), uintptr(unsafe.Pointer(&kernel)), uintptr(unsafe.Pointer(&user))); r != 0 {
 		out.TotalTicks = ticks(kernel) + ticks(user)
@@ -69,13 +135,14 @@ func processSnapshot() model.ProcessSnapshot {
 		return out
 	}
 	for i := 0; i < 8192; i++ {
-		p := model.Process{Name: windows.UTF16ToString(ent.ExeFile[:]), PID: ent.ProcessID, ParentPID: ent.ParentProcessID, Threads: ent.Threads, App: taskVisiblePIDs[ent.ProcessID]}
+		p := model.Process{Name: windows.UTF16ToString(ent.ExeFile[:]), PID: ent.ProcessID, ParentPID: ent.ParentProcessID, Threads: ent.Threads, App: len(windowsByPID[ent.ProcessID]) > 0}
 		if h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, p.PID); err == nil {
 			var create, exit, k, u windows.Filetime
 			if windows.GetProcessTimes(h, &create, &exit, &k, &u) == nil {
 				p.Created = ticks(create)
 				p.CPUTicks = ticks(k) + ticks(u)
 			}
+			p.InternalRole = verifiedTaskRole(h, p, own, windowsByPID[p.PID])
 			// Only private resident bytes belong in the Memory column. Never
 			// substitute total working set or private commit on older systems.
 			mem := winmem.ReadProcess(h)

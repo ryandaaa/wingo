@@ -1145,7 +1145,7 @@ func main() {
 		}
 		s.Status = ""
 		s.TaskBoot.Error = "Design fixture (example boot measurements)"
-	case "tasks-astra", "tasks-astra-detail", "tasks-astra-performance", "tasks-astra-startup", "tasks-astra-counters", "tasks-tree", "tasks-tree-collapsed", "tasks-detail-scroll":
+	case "tasks-astra", "tasks-astra-detail", "tasks-astra-performance", "tasks-astra-startup", "tasks-astra-counters", "tasks-tree", "tasks-tree-collapsed", "tasks-detail-scroll", "tasks-roles":
 		s.Window = "Tasks"
 		s.TaskSort = "CPU"
 		s.Tasks = model.ProcessSnapshot{Time: s.Now, CPU: 32, CPUKnown: true, MemoryTotal: 12 << 30, MemoryAvailable: 5669356831, IO: 1_400_000, IOKnown: true}
@@ -1154,6 +1154,15 @@ func main() {
 			cpu, mem, io float64
 		}{{"Jelajah", 14.2, 1852, .3}, {"Visual Studio Code", 6.1, 912, .8}, {"Nada", 3.8, 244, .1}, {"WinGo Files", 1.5, 79, .1}, {"Terminal", .3, 62, 0}, {"Baca", .1, 48, 0}, {"Desktop Window Manager", 2.4, 115, 0}, {"Windows Audio", .6, 28, 0}, {"WinGo Bar", .4, 31, 0}, {"System", .2, 89, 0}} {
 			s.Tasks.Processes = append(s.Tasks.Processes, model.Process{Name: v.name, PID: uint32(1001 + i), Created: uint64(1 + i), Threads: 10, App: i < 6, CPU: v.cpu, CPUKnown: true, Memory: uint64(v.mem * float64(1<<20)), MemoryKnown: true, IO: v.io * 1e6, IOKnown: true})
+		}
+		if *screen == "tasks-roles" {
+			s.Tasks.Processes = []model.Process{
+				{Name: "WinGo.exe", InternalRole: "Task Manager", PID: 2001, Created: 21, Threads: 10, Memory: 96 << 20, MemoryKnown: true, App: true, CPU: 0.4, CPUKnown: true},
+				{Name: "WinGo.exe", InternalRole: "Notes", PID: 2002, Created: 22, Threads: 8, Memory: 72 << 20, MemoryKnown: true, App: true, CPU: 0, CPUKnown: true},
+				{Name: "WinGo.exe", InternalRole: "Files", PID: 2003, Created: 23, Threads: 8, Memory: 108 << 20, MemoryKnown: true, App: true, CPU: 0.4, CPUKnown: true},
+				{Name: "WinGo.exe", PID: 2004, Created: 24, Threads: 5, Memory: 24 << 20, MemoryKnown: true, CPU: 0, CPUKnown: true},
+			}
+			s.TaskQuery = "WinGo"
 		}
 		if *screen == "tasks-tree" || *screen == "tasks-tree-collapsed" {
 			s.TaskTree = true
