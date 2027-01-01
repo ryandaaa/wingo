@@ -44,6 +44,16 @@ function AtBottom($r) {
 }
 $dest=$OutputFile
 "WinGo window geometry diagnostic (no titles or full paths); $(Get-Date -Format o)" | Set-Content -Encoding UTF8 $dest
+# Optional staging bar decision, read-only. Do not print session paths.
+try {
+    $marker=Join-Path $PSScriptRoot 'WinGo-Staging-Session.json'
+    if(Test-Path $marker) {
+        $session=Get-Content -Raw $marker | ConvertFrom-Json
+        $bar=Join-Path $session.dir 'topbar-state.json'
+        if(Test-Path $bar) {"Staging bar state: $(Get-Content -Raw $bar)" | Add-Content -Encoding UTF8 $dest}
+    }
+} catch {}
+
 Write-Host "Reproduce the black caption now (8 seconds)."
 1..$SampleCount | ForEach-Object {
     $stamp=Get-Date -Format 'HH:mm:ss.fff'

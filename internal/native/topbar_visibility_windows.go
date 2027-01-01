@@ -3,8 +3,10 @@
 package native
 
 import (
+	"fmt"
 	"github.com/ryandaaa/wingo/internal/model"
 	"golang.org/x/sys/windows"
+	"path/filepath"
 	"unsafe"
 )
 
@@ -17,7 +19,25 @@ func (h *host) desktopForeground() bool {
 		return true
 	}
 	if fg == h.hwnd {
-		return h.state.DesktopShown && h.state.Panel == ""
+		if h.state.Panel != "" {
+			return false
+		}
+		if h.state.DesktopShown {
+			return true
+		}
+		for _, w := range h.windows {
+			if w.Handle == h.hwnd || !w.Identity.Valid() || !sameCloseClass(w.Identity.Class) {
+				continue
+			}
+			if v, _, _ := pVisible.Call(w.Handle); v == 0 {
+				continue
+			}
+			if z, _, _ := pIsIconic.Call(w.Handle); z != 0 {
+				continue
+			}
+			return false
+		}
+		return true
 	}
 	visible, _, _ := pVisible.Call(fg)
 	iconic, _, _ := pIsIconic.Call(fg)
@@ -112,43 +132,82 @@ func (h *host) syncTopBarFullscreen(info monitorInfo) bool {
 		return changed
 	}
 	fg, _, _ := pForeground.Call()
-	// The user may open Start with Super over fullscreen. The dock's own
-	// temporary focus must not reveal the bar underneath that flyout.
-	if fg == h.hwnd && !h.desktopForeground() {
+	desktop := h.desktopForeground()
+	if fg == h.hwnd && !desktop {
 		return false
 	}
-	hidden := !h.desktopForeground() && fullscreenTopBarWindow(fg, info)
+	hidden := false
+	var strict, retained, normal, zoomed bool
+	if !desktop && fg != 0 {
+		var pid uint32
+		pWindowPID.Call(fg, uintptr(unsafe.Pointer(&pid)))
+		if fg != h.fullscreenSampleHWND || pid != h.fullscreenSamplePID {
+			h.fullscreenSampleHWND, h.fullscreenSamplePID = fg, pid
+			h.fullscreenSampleKey = ""
+			identity := processWindowIdentity(pid)
+			if identity.Started != 0 {
+				h.fullscreenSampleKey = fmt.Sprintf("%x:%d:%d", fg, pid, identity.Started)
+			}
+		}
+		strict, retained, normal, zoomed = fullscreenTopBarSample(fg, info)
+		hidden = h.fullscreenGate.Observe(h.fullscreenSampleKey, strict, retained, normal, zoomed)
+	}
 	changed := h.state.TopBarFullscreenHidden != hidden
 	h.state.TopBarFullscreenHidden = hidden
+	if hidden {
+		h.fullscreenForegroundHWND = fg
+	} else {
+		h.fullscreenForegroundHWND = 0
+	}
+	h.recordStagingBarState(desktop, strict, retained, normal, zoomed)
 	return changed
+}
+func (h *host) recordStagingBarState(desktop, strict, retained, normal, zoomed bool) {
+	if h.state.StagingSession == "" || !h.state.IndependentDock() {
+		return
+	}
+	v := struct{ Active, ManualHidden, FullscreenHidden, Desktop, Strict, Retained, Normal, Zoomed bool }{
+		h.state.BrutalActive, h.state.TopBarManuallyHidden, h.state.TopBarFullscreenHidden, desktop, strict, retained, normal, zoomed,
+	}
+	key := fmt.Sprint(v)
+	if key == h.lastStagingBarState {
+		return
+	}
+	if e := stageWrite(filepath.Join(h.state.StagingSession, "topbar-state.json"), v); e == nil {
+		h.lastStagingBarState = key
+	}
 }
 
 var pTopBarClientToScreen = user32.NewProc("ClientToScreen")
 
 func fullscreenTopBarWindow(hwnd uintptr, info monitorInfo) bool {
+	strict, retained, _, _ := fullscreenTopBarSample(hwnd, info)
+	return strict || retained
+}
+
+func fullscreenTopBarSample(hwnd uintptr, info monitorInfo) (strict, retained, normal, zoomed bool) {
 	if hwnd == 0 {
-		return false
+		return
 	}
 	visible, _, _ := pVisible.Call(hwnd)
 	iconic, _, _ := pIsIconic.Call(hwnd)
 	if visible == 0 || iconic != 0 || windowCloaked(hwnd) {
-		return false
+		return
 	}
 	class := windowClass(hwnd)
 	if !sameCloseClass(class) {
-		return false
+		return
 	}
 	if class == "WinGoStandalonePreview" {
 		title := windowTitle(hwnd)
 		if title == "WinGo Bloom desktop" || title == "WinGo Bloom dock" {
-			return false
+			return
 		}
 	}
 	var r rect
 	if ok, _, _ := pWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r))); ok == 0 {
-		return false
+		return
 	}
-	// Use visible DWM frame when available, never invisible resize borders.
 	var frame rect
 	if pDwmCloaked.Find() == nil {
 		if hr, _, _ := pDwmCloaked.Call(hwnd, 9, uintptr(unsafe.Pointer(&frame)), unsafe.Sizeof(frame)); !failed(hr) && frame.R > frame.L && frame.B > frame.T {
@@ -157,24 +216,28 @@ func fullscreenTopBarWindow(hwnd uintptr, info monitorInfo) bool {
 	}
 	style, _, _ := pGetWindowLong.Call(hwnd, ^uintptr(15))
 	zoom, _, _ := pIsZoomed.Call(hwnd)
+	zoomed = zoom != 0
 	captioned := style&0x00c00000 == 0x00c00000
-	if model.FullscreenTopBar(asBounds(r), asBounds(info.Monitor), captioned, zoom != 0) {
-		return true
-	}
-	var cr rect
-	if n, _, _ := pClient.Call(hwnd, uintptr(unsafe.Pointer(&cr))); n == 0 {
-		return false
-	}
-	a, b := point{cr.L, cr.T}, point{cr.R, cr.B}
-	if n, _, _ := pTopBarClientToScreen.Call(hwnd, uintptr(unsafe.Pointer(&a))); n == 0 {
-		return false
-	}
-	if n, _, _ := pTopBarClientToScreen.Call(hwnd, uintptr(unsafe.Pointer(&b))); n == 0 {
-		return false
+	strict = model.FullscreenTopBar(asBounds(r), asBounds(info.Monitor), captioned, zoomed)
+	if strict {
+		return
 	}
 	actual, e := monitorArea(hwnd)
 	if e != nil || actual.Monitor != info.Monitor {
-		return false
+		return
 	}
-	return model.FullscreenTopBarClient(asBounds(r), model.Bounds{Left: a.X, Top: a.Y, Right: b.X, Bottom: b.Y}, asBounds(info.Monitor), asBounds(actual.Work), captioned, zoom != 0)
+	normal = actual.Work.T > actual.Monitor.T+2 && r.T >= actual.Work.T-2 && !asBounds(r).Covers(asBounds(info.Monitor), 2)
+	var cr rect
+	if n, _, _ := pClient.Call(hwnd, uintptr(unsafe.Pointer(&cr))); n == 0 {
+		return
+	}
+	a, b := point{cr.L, cr.T}, point{cr.R, cr.B}
+	if n, _, _ := pTopBarClientToScreen.Call(hwnd, uintptr(unsafe.Pointer(&a))); n == 0 {
+		return
+	}
+	if n, _, _ := pTopBarClientToScreen.Call(hwnd, uintptr(unsafe.Pointer(&b))); n == 0 {
+		return
+	}
+	retained = model.FullscreenTopBarClient(asBounds(r), model.Bounds{Left: a.X, Top: a.Y, Right: b.X, Bottom: b.Y}, asBounds(info.Monitor), asBounds(actual.Work), captioned, zoomed)
+	return
 }

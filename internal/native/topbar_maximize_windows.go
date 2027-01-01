@@ -18,7 +18,7 @@ type topBarMaximizeAttempt struct {
 // No restore/maximize cycle, no change to the window's show state, no focus
 // transfer, no cross-process hook, no intervention on fullscreen/popups.
 func (h *host) reconcileTopBarMaximized() {
-	if !h.state.TopBarVisible() || h.smoke != nil || !stockShellAbsent() {
+	if !h.state.UsesTopBar() || h.state.TopBarManuallyHidden || h.smoke != nil || !stockShellAbsent() {
 		h.topBarMaximizeAttempts = nil
 		return
 	}
@@ -35,6 +35,9 @@ func (h *host) reconcileTopBarMaximized() {
 	}
 	seen := make(map[uintptr]bool)
 	for _, w := range h.windows {
+		if h.state.TopBarFullscreenHidden && w.Handle == h.fullscreenForegroundHWND {
+			continue
+		}
 		if !w.Maximized || w.Minimized || !w.CanResize || !w.CanMaximize || !sameCloseClass(w.Identity.Class) ||
 			!strings.EqualFold(windowMonitorDevice(w.Handle), m.Device) {
 			continue

@@ -236,6 +236,12 @@ type host struct {
 	globalWindows                                        []windowApp
 	globalDiscovery                                      bool
 	windowDiscovery                                      windowDiscovery
+	fullscreenGate                                       model.FullscreenGate
+	fullscreenForegroundHWND                             uintptr
+	fullscreenSampleHWND                                 uintptr
+	fullscreenSamplePID                                  uint32
+	fullscreenSampleKey                                  string
+	lastStagingBarState                                  string
 	topBarMaximizeAttempts                               map[uintptr]topBarMaximizeAttempt
 	minimizedArrangeBusy                                 atomic.Bool
 	minimizedSweep                                       model.MinimizedSweep
