@@ -11,6 +11,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Go tests failed' }
 New-Item -ItemType Directory -Force dist | Out-Null
 go build -buildvcs=false -trimpath -ldflags '-s -w -H windowsgui' -o dist/WinGo.exe ./cmd/wingo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+# Build only; a physical touchpad and an explicit human test are required.
+go build -buildvcs=false -trimpath -ldflags '-s -w' -o dist/Check-WinGo-Touchpad.exe ./cmd/check-touchpad
+if ($LASTEXITCODE -ne 0) { throw 'Touchpad diagnostic build failed' }
 foreach ($backend in @('auto','gdi')) {
     $env:WINGO_SMOKE_DIR = (Join-Path $PWD "dist/smoke-$backend")
     if ($backend -eq 'gdi') { $env:WINGO_GDI = '1' } else { Remove-Item Env:WINGO_GDI -ErrorAction SilentlyContinue }
