@@ -8,7 +8,11 @@ import (
 	"github.com/ryandaaa/wingo/internal/model"
 )
 
-func loadPhotoPlatform(path string, emit func(model.PhotoProgress)) model.PhotoResult {
-	return model.LoadPhotoObserved(path, emit)
+func loadPhotoPlatform(path string, emit func(model.PhotoProgress), albums ...[]string) model.PhotoResult {
+	var known []string
+	if len(albums) > 0 {
+		known = albums[0]
+	}
+	return model.LoadPhotoKnownAlbum(path, emit, known)
 }
 func loadPhotoThumbnailPlatform(path string) image.Image { return model.LoadPhotoThumbnail(path) }

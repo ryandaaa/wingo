@@ -227,9 +227,13 @@ func readWICPhoto(path string) ([]byte, os.FileInfo, error) {
 	return raw, after, nil
 }
 
-func loadPhotoPlatform(path string, emit func(model.PhotoProgress)) model.PhotoResult {
+func loadPhotoPlatform(path string, emit func(model.PhotoProgress), albums ...[]string) model.PhotoResult {
+	var known []string
+	if len(albums) > 0 {
+		known = albums[0]
+	}
 	if !model.IsWindowsCodecPhoto(path) {
-		return model.LoadPhotoObserved(path, emit)
+		return model.LoadPhotoKnownAlbum(path, emit, known)
 	}
 	r := model.PhotoResult{Path: path}
 	if emit != nil {
@@ -249,6 +253,10 @@ func loadPhotoPlatform(path string, emit func(model.PhotoProgress)) model.PhotoR
 	}
 	r.Bytes, r.Modified = info.Size(), info.ModTime()
 	r = model.PhotoResultMetadata(r, emit)
+	if len(known) > 0 {
+		r.Album = append([]string(nil), known...)
+		return model.FinalizePhotoAlbum(r)
+	}
 	// Reopen the same explicitly selected local directory with the normal
 	// confined-root guard; do not follow later junctions for album discovery.
 	if root, _, e := openLocalIndexRoot(filepath.Dir(path)); e == nil {

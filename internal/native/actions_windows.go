@@ -206,6 +206,8 @@ func (h *host) systemAction(a string) bool {
 		switch a {
 		case "photo:open":
 			h.photoPicker()
+		case "photo:open-folder":
+			h.photoFolderPicker()
 		case "photo:open-selected":
 			p := h.state.Explorer.Tab().Current.Selected
 			if model.IsPhoto(p) {

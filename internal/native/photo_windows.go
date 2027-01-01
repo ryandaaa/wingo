@@ -3,8 +3,11 @@
 package native
 
 import (
+	"context"
+	"fmt"
 	"github.com/ryandaaa/wingo/internal/model"
 	"image"
+	"path/filepath"
 	"strings"
 	"unsafe"
 )
@@ -38,11 +41,15 @@ func (h *host) startPhotoWorker() {
 		h.photoResult = make(chan photoLoad, 1)
 	}
 	ch, hwnd := h.photoResult, h.hwnd
+	known := append([]string(nil), h.state.Photo.Picked...)
+	if h.state.Photo.FavoritesOnly {
+		known = append([]string(nil), h.state.Photo.Favorites...)
+	}
 	go func() {
 		ch <- photoLoad{generation: gen, photo: loadPhotoPlatform(path, func(p model.PhotoProgress) {
 			ch <- photoLoad{generation: gen, progress: &p}
 			pPostMessage.Call(hwnd, 0x8023, 0, 0)
-		})}
+		}, known)}
 		pPostMessage.Call(hwnd, 0x8023, 0, 0)
 	}()
 }
@@ -76,6 +83,8 @@ func (h *host) photoPicker() {
 	}
 	paths = model.CleanPhotoPaths(paths, 256)
 	if len(paths) > 0 {
+		h.cancelPhotoFolder()
+		h.state.Photo.FolderPartial = false
 		h.state.Photo.Slideshow = false
 		pKillTimer.Call(h.hwnd, 13)
 		h.state.Photo.Picked = nil
@@ -330,4 +339,102 @@ func (h *host) endPhotoPan() bool {
 	h.photoPan = photoPan{}
 	pReleaseCapture.Call()
 	return true
+}
+
+type photoFolderLoad struct {
+	result model.PhotoFolderResult
+	err    error
+}
+
+func (h *host) cancelPhotoFolder() {
+	if h.photoFolderCancel != nil {
+		h.photoFolderCancel()
+		h.photoFolderCancel = nil
+	}
+	h.photoFolderResult = nil
+	h.state.Photo.FolderScanning = false
+}
+func (h *host) photoFolderPicker() {
+	initial := ""
+	if h.state.Photo.Path != "" {
+		initial = filepath.Dir(h.state.Photo.Path)
+	}
+	folder, e := chooseFolder(h.hwnd, initial, "Open photo folder")
+	if e != nil {
+		h.state.Status = e.Error()
+		return
+	}
+	if folder == "" {
+		return
+	}
+	h.cancelPhotoFolder()
+	h.stopGIF()
+	pKillTimer.Call(h.hwnd, 13)
+	h.photoGeneration++
+	h.photoPending = ""
+	p := &h.state.Photo
+	p.Gallery = true
+	p.FavoritesOnly = false
+	p.Slideshow = false
+	p.Loading = false
+	p.FolderScanning = true
+	p.FolderPartial = false
+	p.Picked = nil
+	p.LibraryAlbum = nil
+	p.Album = nil
+	p.Image = nil
+	p.Path = ""
+	p.Thumbs = nil
+	p.ThumbSeen = nil
+	p.BrowseOffset = 0
+	ctx, cancel := context.WithCancel(context.Background())
+	h.photoFolderCancel = cancel
+	ch := make(chan photoFolderLoad, 1)
+	h.photoFolderResult = ch
+	hwnd := h.hwnd
+	go func() {
+		var result photoFolderLoad
+		root, _, err := openLocalIndexRoot(folder)
+		if err != nil {
+			result.err = err
+		} else {
+			defer root.Close()
+			dir, err := root.Open(".")
+			if err != nil {
+				result.err = err
+			} else {
+				defer dir.Close()
+				result.result, result.err = model.ReadPhotoFolder(ctx, dir, folder, 2048, 16384)
+			}
+		}
+		ch <- result
+		pPostMessage.Call(hwnd, 0x8075, 0, 0)
+	}()
+}
+func (h *host) finishPhotoFolder() {
+	if h.photoFolderResult == nil {
+		return
+	}
+	select {
+	case r := <-h.photoFolderResult:
+		h.cancelPhotoFolder()
+		if r.err != nil {
+			h.state.Status = r.err.Error()
+			return
+		}
+		p := &h.state.Photo
+		p.FolderPartial = r.result.Partial
+		p.Picked = append([]string(nil), r.result.Paths...)
+		p.LibraryAlbum = append([]string(nil), r.result.Paths...)
+		p.Album = append([]string(nil), r.result.Paths...)
+		p.Index = 0
+		p.BrowseOffset = 0
+		if len(r.result.Paths) == 0 {
+			h.state.Status = "No supported images in this folder"
+		} else if r.result.Partial {
+			h.state.Status = fmt.Sprintf("Showing %d photos; folder scan limit reached", len(r.result.Paths))
+		}
+		h.requestPhotoThumbs()
+	default:
+	}
 }

@@ -254,9 +254,48 @@ func (r richNoteBody) toggleList(kind uint16) bool {
 	if r.hwnd == 0 || (kind != 1 && kind != 2) {
 		return false
 	}
+	original := r.selection()
+	defer r.selectRange(original)
+	units := r.readTextUnits(4) // GT_RAWTEXT retains explicit soft breaks and UTF-16 positions.
+	if original.B > int32(len(units)) {
+		return false
+	}
+	plan := model.PlanNoteList(units, original.A, original.B)
+	r.selectRange(richRange{plan.Start, plan.End})
 	prev := r.paragraph()
+	removing := prev.Mask&pfmNumbering != 0 && prev.Numbering == kind && len(plan.SoftBreaks) == 0
+	if !removing {
+		// Work backwards, replacing only explicit line separators with hard
+		// paragraph breaks. No content characters, formatting runs or wrapped
+		// visual lines are rewritten.
+		for i := len(plan.SoftBreaks) - 1; i >= 0; i-- {
+			pos := plan.SoftBreaks[i]
+			r.selectRange(richRange{pos, pos + 1})
+			r.replaceSelection("\r")
+		}
+		if len(plan.SoftBreaks) > 0 {
+			after := r.readTextUnits(4)
+			if len(after) != len(units) {
+				return false
+			}
+			for _, pos := range plan.SoftBreaks {
+				if int(pos) >= len(after) || after[pos] != '\r' {
+					return false
+				}
+			}
+		}
+		// RichEdit can inherit a bold marker from a heading's paragraph
+		// terminator or a previously formatted break. Normalize only the
+		// selected paragraph marks, not any visible text characters.
+		cf := richCharFormat{Size: uint32(unsafe.Sizeof(richCharFormat{})), Mask: cfmBold}
+		for _, pos := range plan.ParagraphMarks {
+			r.selectRange(richRange{pos, pos + 1})
+			pSendNote.Call(r.hwnd, emSetCharFormat, richSelectionFlag, uintptr(unsafe.Pointer(&cf)))
+		}
+	}
+	r.selectRange(richRange{plan.Start, plan.End})
 	q := richParaFormat{Size: uint32(unsafe.Sizeof(richParaFormat{})), Mask: pfmNumbering | pfmStartIndent | pfmOffset | pfmNumberStart | pfmNumberStyle | pfmNumberTab, Numbering: kind, StartIndent: 360, Offset: -240, NumberStart: 1, NumberStyle: 0x200, NumberTab: 360}
-	if prev.Mask&pfmNumbering != 0 && prev.Numbering == kind {
+	if removing {
 		q.Numbering = 0
 		q.StartIndent = 0
 		q.Offset = 0
@@ -264,7 +303,8 @@ func (r richNoteBody) toggleList(kind uint16) bool {
 	n, _, _ := pSendNote.Call(r.hwnd, emSetParaFormat, 0, uintptr(unsafe.Pointer(&q)))
 	return n != 0
 }
-func (r richNoteBody) textUnits() []uint16 {
+func (r richNoteBody) textUnits() []uint16 { return r.readTextUnits(0) }
+func (r richNoteBody) readTextUnits(flags uint32) []uint16 {
 	if r.hwnd == 0 {
 		return nil
 	}
@@ -274,7 +314,7 @@ func (r richNoteBody) textUnits() []uint16 {
 		return nil
 	}
 	buf := make([]uint16, int(n)+2)
-	req := richGetText{Bytes: uint32(len(buf) * 2), CodePage: 1200}
+	req := richGetText{Bytes: uint32(len(buf) * 2), Flags: flags, CodePage: 1200}
 	got, _, _ := pSendNote.Call(r.hwnd, emGetTextEx, uintptr(unsafe.Pointer(&req)), uintptr(unsafe.Pointer(&buf[0])))
 	if got > uintptr(len(buf)-1) {
 		return nil

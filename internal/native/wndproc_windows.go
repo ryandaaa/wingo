@@ -416,7 +416,9 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		var dropPoint point
 		inClient, _, _ := pFileDragPoint.Call(wp, uintptr(unsafe.Pointer(&dropPoint)))
 		pDragFinish.Call(wp)
-		if err != nil {
+		if h.state.NoteSpace.Active {
+			h.libraryImportDropped(paths, err)
+		} else if err != nil {
 			h.state.Status = err.Error()
 		} else if h.state.Window == "Files" && h.state.IndependentWindow() {
 			if inClient == 0 {
@@ -1568,6 +1570,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		return 0
 	case 0x8072:
 		h.finishEjectInventory()
+		h.redraw(hwnd)
+		return 0
+	case 0x8075:
+		h.finishPhotoFolder()
 		h.redraw(hwnd)
 		return 0
 	case 0x8074:

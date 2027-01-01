@@ -51,6 +51,12 @@ func noteBodyProc(hwnd, msg, wp, lp, subclass, ref uintptr) uintptr {
 	h := current
 	if h != nil && h.notes.body.hwnd == hwnd && h.state.NoteSpace.Active {
 		switch uint32(msg) {
+		case 0x0233:
+			paths, err := readDrop(wp)
+			pDragFinish.Call(wp)
+			h.libraryImportDropped(paths, err)
+			h.redraw(h.hwnd)
+			return 0
 		case 0x0100: // Ctrl+V and Shift+Insert use the protected paste route.
 			ctrl, _, _ := pGetKey.Call(0x11)
 			shift, _, _ := pGetKey.Call(0x10)
@@ -124,6 +130,7 @@ func (h *host) startNoteWorkspace() error {
 	if ok, _, _ := richSetSubclass.Call(body.hwnd, noteBodySubclass, 1, 0); ok == 0 {
 		return errors.New("Could not protect native note input")
 	}
+	pDragAccept.Call(body.hwnd, 1)
 	h.librarySetEditor()
 	h.beginNoteLoad()
 	return nil
@@ -716,4 +723,49 @@ func (h *host) libraryPasteImage() error {
 	h.state.NoteSpace.Error = ""
 	h.libraryChanged()
 	return nil
+}
+
+// Import copies into the note library, never overwrite the original file or
+// the current note. The existing draft is saved before the transaction.
+func (h *host) libraryImportDropped(paths []string, dropErr error) {
+	w := &h.state.NoteSpace
+	h.state.Status = ""
+	if dropErr != nil {
+		w.Error = dropErr.Error()
+		h.state.Status = w.Error
+		return
+	}
+	if !w.Ready || w.Loading {
+		h.state.Status = "Wait for Notes to finish loading"
+		return
+	}
+	if !h.librarySave() {
+		return
+	}
+	for _, p := range paths {
+		st, e := localDroppedPath(p)
+		if e != nil || st.IsDir() {
+			h.state.Status = "Drop regular local text files"
+			return
+		}
+	}
+	next, last, e := w.Library.ImportTextNotes(paths, time.Now())
+	if e != nil {
+		h.state.Status = e.Error()
+		return
+	}
+	if e = model.SaveNoteLibrary(h.notes.path, next); e != nil {
+		w.Error = e.Error()
+		h.state.Status = "Import could not be saved"
+		return
+	}
+	w.Library = next
+	w.Filter = "All notes"
+	w.Query = ""
+	w.Scroll = 0
+	w.Select(last)
+	w.Error = ""
+	w.Status = "Imported and saved"
+	h.librarySetEditor()
+	pNoteFocus.Call(h.notes.body.hwnd)
 }

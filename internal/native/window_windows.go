@@ -163,6 +163,8 @@ type host struct {
 	photoPending                                         string
 	photoBusy                                            bool
 	photoResult                                          chan photoLoad
+	photoFolderResult                                    chan photoFolderLoad
+	photoFolderCancel                                    context.CancelFunc
 	photoCopyBusy                                        bool
 	photoCopyResult                                      chan photoClipboardResult
 	photoPan                                             photoPan

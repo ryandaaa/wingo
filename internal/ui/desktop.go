@@ -308,6 +308,9 @@ func (c *canvas) toast() {
 	}
 	if c.s.IndependentWindow() {
 		y = 68
+		if c.s.NativeMode && c.s.NoteSpace.Active {
+			y = 8
+		} // Above the native title/body HWNDs.
 	}
 	height := 46.
 	c.rr(x, y, w, height, 20, c.p.Primary)

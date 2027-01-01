@@ -27,11 +27,25 @@ func (c *canvas) photo() {
 	cy := r.Y + 34
 	right := r.Right() - 22
 	openW := 138.
-	if r.W < 620 {
+	if r.W < 620 || gallery && !c.s.IndependentWindow() && r.W < 740 {
 		openW = 42
 	}
-	c.bloomAction(model.Rect{X: right - openW, Y: r.Y + 15, W: openW, H: 38}, "photo:open", map[bool]string{true: "", false: "Open photos"}[r.W < 620], "image-plus", c.p.Active, c.p.Paper)
+	c.bloomAction(model.Rect{X: right - openW, Y: r.Y + 15, W: openW, H: 38}, "photo:open", map[bool]string{true: "", false: "Open photos"}[openW == 42], "image-plus", c.p.Active, c.p.Paper)
 	right -= openW + 6
+	if gallery {
+		folderW := 38.
+		folderLabel := ""
+		if r.W >= 900 {
+			folderW = 118
+			folderLabel = "Open folder"
+		}
+		folderRect := model.Rect{X: right - folderW, Y: r.Y + 15, W: folderW, H: 38}
+		c.button(folderRect, "photo:open-folder", folderLabel, "folder-open", c.p.Soft)
+		if folderLabel == "" {
+			c.hit(folderRect, "photo:open-folder", "Open folder")
+		}
+		right -= folderW + 6
+	}
 	c.button(model.Rect{X: right - 38, Y: r.Y + 15, W: 38, H: 38}, "photo:theme", "", map[bool]string{true: "sun", false: "moon"}[c.s.Dark], "")
 	right -= 44
 	if gallery {
@@ -281,6 +295,13 @@ func (c *canvas) photoGallery(r model.Rect) {
 	p := &c.s.Photo
 	c.rr(r.X, r.Y, r.W, r.H, 25, c.p.Paper)
 	paths := p.GalleryPaths()
+	if p.FolderScanning && !p.FavoritesOnly {
+		cx, cy := r.X+r.W/2, r.Y+r.H/2
+		c.icon("folder-open", cx-20, cy-50, 40, c.p.Active)
+		c.opticalCentered("Reading folder…", cx, cy+12, 20, 620, c.p.Ink)
+		c.opticalCentered("Loading photo names only", cx, cy+40, 13, 400, c.p.Sub)
+		return
+	}
 	if len(paths) == 0 {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		icon, label, sub, action, button := "images", "Your photo library", "Choose images from your device.", "photo:open", "Open photos"
@@ -369,7 +390,11 @@ func (c *canvas) photoGallery(r model.Rect) {
 		c.hit(q, "photo:view:"+path, filepath.Base(path))
 	}
 	c.opticalText(fmt.Sprintf("%d photos", len(paths)), r.X+11, r.Bottom()+20, 12, 400, c.p.Sub)
-	c.rightText("Local library", r.Right()-11, c.opticalBaseline(r.Bottom()+20, 12, 400), 12, 400, c.p.Sub)
+	libraryLabel := "Local library"
+	if p.FolderPartial && !p.FavoritesOnly {
+		libraryLabel = "Scan limit reached"
+	}
+	c.rightText(libraryLabel, r.Right()-11, c.opticalBaseline(r.Bottom()+20, 12, 400), 12, 400, c.p.Sub)
 }
 func (c *canvas) photoDetails(r model.Rect) {
 	p := &c.s.Photo

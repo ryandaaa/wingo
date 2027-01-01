@@ -31,6 +31,7 @@ type Photo struct {
 	GIFStatus                                              string
 	Progress                                               PhotoProgress
 	Gallery, FavoritesOnly, Details, Slideshow, Fullscreen bool
+	FolderScanning, FolderPartial                          bool
 	Picked, Favorites, LibraryAlbum                        []string
 	Uniform                                                bool
 	Bytes                                                  int64
@@ -85,6 +86,9 @@ func IsWindowsCodecPhoto(path string) bool {
 }
 func LoadPhoto(path string) PhotoResult { return LoadPhotoObserved(path, nil) }
 func LoadPhotoObserved(path string, emit func(PhotoProgress)) PhotoResult {
+	return LoadPhotoKnownAlbum(path, emit, nil)
+}
+func LoadPhotoKnownAlbum(path string, emit func(PhotoProgress), known []string) PhotoResult {
 	report := func(p PhotoProgress) {
 		if emit != nil {
 			emit(p)
@@ -180,6 +184,11 @@ func LoadPhotoObserved(path string, emit func(PhotoProgress)) PhotoResult {
 	r.Image, r.Format = decoded, format
 	r.Bytes = st.Size()
 	r.Modified = st.ModTime()
+	if len(known) > 0 {
+		r = PhotoResultMetadata(r, emit)
+		r.Album = append([]string(nil), known...)
+		return FinalizePhotoAlbum(r)
+	}
 	return CompletePhotoResult(r, emit)
 }
 
