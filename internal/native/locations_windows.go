@@ -28,6 +28,20 @@ func (h *host) initPlaces() {
 			h.state.Places = append(h.state.Places, model.Place{Name: k.name, Icon: k.icon, Path: path, Outside: !model.Inside(h.state.Explorer.Root, path)})
 		}
 	}
+	// Discover registered providers only inside a home-scoped Files window;
+	// do not add work or connect to a provider during shell/desktop startup.
+	if h.state.Window == "Files" && h.state.IndependentWindow() {
+		seen := map[string]bool{}
+		for _, place := range h.state.Places {
+			seen[strings.ToLower(place.Path)] = true
+		}
+		for _, place := range discoverProviderPlaces(home) {
+			if !seen[strings.ToLower(place.Path)] {
+				h.state.Places = append(h.state.Places, place)
+				seen[strings.ToLower(place.Path)] = true
+			}
+		}
+	}
 }
 
 type drivesResult struct {
