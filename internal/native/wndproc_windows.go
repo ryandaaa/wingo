@@ -38,6 +38,12 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 			h.toggleDock()
 		}
 		return 0
+	case 0x0218: // WM_POWERBROADCAST: refresh real readings on power change/resume
+		if h.hwnd == hwnd && h.state.IndependentDock() && h.smoke == nil && (wp == 0x0a || wp == 0x12 || wp == 0x07) {
+			h.refreshBatteryStatus()
+			h.redraw(hwnd)
+			return 1
+		}
 	case 0x007e, 0x001a: // display/settings changed
 		if msg == 0x007e {
 			h.dockMonitor.Handle = 0

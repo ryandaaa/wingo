@@ -175,6 +175,7 @@ type host struct {
 	brutalWinR, brutalArmSeen, brutalNeedsRunHook        bool
 	showDesktopSaved                                     []model.ShowDesktopRecord
 	showDesktopAt                                        time.Time
+	batteryNotice                                        model.BatteryNotice
 	brutalHook                                           *brutalRunHook
 	desktopFileResults                                   chan desktopFilesResult
 	switcherOrigin                                       string
@@ -652,12 +653,7 @@ func Run(s *model.State) error {
 	return nil
 }
 func (h *host) refreshDevice() {
-	var p powerStatus
-	ok, _, _ := pGetPower.Call(uintptr(unsafe.Pointer(&p)))
-	h.state.Devices.BatterySaver = p.SystemStatus == 1
-	h.state.Devices.Battery = int(p.Percent)
-	h.state.Devices.Charging = p.AC == 1
-	h.state.Devices.Available = ok != 0 && p.Percent <= 100 && p.BatteryFlag&128 == 0
+	h.refreshBatteryStatus()
 	priorAudio := h.state.Devices.AudioAvailable
 	h.state.Devices.Volume, h.state.Devices.Muted, h.state.Devices.AudioAvailable = h.audio.read()
 	if priorAudio != h.state.Devices.AudioAvailable {

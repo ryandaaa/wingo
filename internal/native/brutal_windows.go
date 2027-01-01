@@ -452,6 +452,7 @@ func (h *host) brutalTick() {
 
 	_ = windows.SetEvent(h.brutalRunReady)
 	h.state.Status = "Temporary shell active — Win+R, explorer.exe to restore"
+	h.refreshBatteryStatus()
 	h.redraw(h.hwnd)
 }
 func (h *host) brutalShortcutMask() model.ShellChordAction {
