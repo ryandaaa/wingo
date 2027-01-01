@@ -183,7 +183,7 @@ func beginTemporaryTouchpadLease(confirmed bool) (*temporaryTouchpadLease, error
 		return nil, e
 	}
 	if e = model.BeginTouchpadThreeLease(store, old); e != nil {
-		if re := runTouchpadCacheHelper(true); re != nil {
+		if _, re := restoreTouchpadAndRefresh(store); re != nil {
 			e = fmt.Errorf("%v; %w", e, re)
 		}
 		cleanup()
@@ -195,10 +195,8 @@ func beginTemporaryTouchpadLease(confirmed bool) (*temporaryTouchpadLease, error
 		}
 	}
 	if e != nil {
-		if _, re := model.RestoreTouchpadThreeLease(store); re != nil {
+		if _, re := restoreTouchpadAndRefresh(store); re != nil {
 			e = fmt.Errorf("%v; gesture recovery pending: %w", e, re)
-		} else if re := runTouchpadCacheHelper(true); re != nil {
-			e = fmt.Errorf("%v; restored registry; cache refresh unverified: %w", e, re)
 		}
 		cleanup()
 		return nil, e
@@ -207,19 +205,15 @@ func beginTemporaryTouchpadLease(confirmed bool) (*temporaryTouchpadLease, error
 }
 
 func restoreTouchpadAndRefresh(store touchpadRegistryStore) (model.TouchpadRestoreOutcome, error) {
-	out, e := model.RestoreTouchpadThreeLease(store)
-	if e != nil || !out.HadBackup {
-		return out, e
-	}
-	// Never start immersive shell during a missing-Explorer transition.
-	// A new Explorer must load restored settings; caller verifies after it
-	// returns. For live stock Explorer, refresh and verify now.
-	if _, _, e = requireStockExplorer(); e == nil {
-		if e = runTouchpadCacheHelper(true); e != nil {
-			return out, fmt.Errorf("gesture registry restored; cache not confirmed: %w", e)
+	return model.RestoreTouchpadThreeLease(store, func() error {
+		// Never start immersive shell while Explorer is absent. Restore the
+		// registry first, but keep its recovery record until stock Explorer
+		// is back and a bounded cache refresh has verified all values.
+		if _, _, e := requireStockExplorer(); e != nil {
+			return errors.New("Windows Explorer unavailable; restart Explorer and run Restore WinGo gestures.cmd")
 		}
-	}
-	return out, nil
+		return runTouchpadCacheHelper(true)
+	})
 }
 func (l *temporaryTouchpadLease) restore() (model.TouchpadRestoreOutcome, error) {
 	if l == nil || l.closed {

@@ -97,7 +97,7 @@ func BeginTouchpadThreeLease(s TouchpadThreeStore, expected TouchpadThreeSetting
 	}
 	target := ThreeGestureDisabledSettings()
 	fail := func(cause error) error {
-		if outcome, e := RestoreTouchpadThreeLease(s); e != nil {
+		if outcome, _, e := restoreTouchpadThreeValues(s); e != nil {
 			return fmt.Errorf("%v; gesture recovery pending: %w", cause, e)
 		} else if outcome.ExternalMask != 0 {
 			return fmt.Errorf("%v; external gesture changes preserved", cause)
@@ -138,33 +138,33 @@ type TouchpadRestoreOutcome struct {
 	ExternalMask uint8 // externally changed values retained, not silently overwritten
 }
 
-// Recovery accepts even an interrupted partial write. Values still exactly
+// Restore exact registry values without clearing the journal. Recovery accepts even an interrupted partial write. Values still exactly
 // matching our temporary target are restored to their exact original
 // presence/value. Changes made elsewhere are preserved. Failed verification
 // retains the recovery record; no new lease may start.
-func RestoreTouchpadThreeLease(s TouchpadThreeStore) (TouchpadRestoreOutcome, error) {
+func restoreTouchpadThreeValues(s TouchpadThreeStore) (TouchpadRestoreOutcome, TouchpadThreeSettings, error) {
 	old, present, err := s.Backup()
 	out := TouchpadRestoreOutcome{HadBackup: present}
+	var expected TouchpadThreeSettings
 	if err != nil || !present {
-		return out, err
+		return out, expected, err
 	}
 	target := ThreeGestureDisabledSettings()
-	var expected TouchpadThreeSettings
 	// Restore preset first; then the original custom values or absence.
 	for _, i := range []int{0, 1, 2, 3, 4} {
 		now, e := s.ReadValue(i)
 		if e != nil {
-			return out, e
+			return out, expected, e
 		}
 		switch {
 		case now == old[i]:
 			expected[i] = old[i]
 		case now == target[i]:
 			if e = s.WriteValue(i, old[i]); e != nil {
-				return out, e
+				return out, expected, e
 			}
 			if e = s.FlushValues(); e != nil {
-				return out, e
+				return out, expected, e
 			}
 			expected[i] = old[i]
 		default:
@@ -172,14 +172,36 @@ func RestoreTouchpadThreeLease(s TouchpadThreeStore) (TouchpadRestoreOutcome, er
 			expected[i] = now
 		}
 		if got, e := s.ReadValue(i); e != nil || got != expected[i] {
-			return out, errors.New("gesture recovery value changed; backup retained")
+			return out, expected, errors.New("gesture recovery value changed; backup retained")
 		}
 	}
 	if got, e := ReadTouchpadThreeSettings(s); e != nil || got != expected {
-		return out, errors.New("gesture recovery verification failed; backup retained")
+		return out, expected, errors.New("gesture recovery verification failed; backup retained")
 	}
 	if err = s.FlushValues(); err != nil {
-		return out, err
+		return out, expected, err
+	}
+	return out, expected, nil
+}
+
+// RestoreTouchpadThreeLease completes recovery only after the caller has
+// verified the matching live Windows cache. Keep the durable record if the
+// Explorer session is missing, cache verification times out, or the registry
+// changes during verification. A retry repeats the harmless restoration and
+// re-verifies, even if all original DWORDs were already restored.
+func RestoreTouchpadThreeLease(s TouchpadThreeStore, verifyCache func() error) (TouchpadRestoreOutcome, error) {
+	out, expected, e := restoreTouchpadThreeValues(s)
+	if e != nil || !out.HadBackup {
+		return out, e
+	}
+	if verifyCache == nil {
+		return out, errors.New("gesture cache verification missing; backup retained")
+	}
+	if e = verifyCache(); e != nil {
+		return out, fmt.Errorf("gesture cache not verified; backup retained: %w", e)
+	}
+	if got, err := ReadTouchpadThreeSettings(s); err != nil || got != expected {
+		return out, errors.New("gesture values changed during cache verification; backup retained")
 	}
 	return out, s.ClearBackup()
 }
