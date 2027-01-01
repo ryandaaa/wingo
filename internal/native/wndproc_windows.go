@@ -219,6 +219,7 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.stopTiling()
 		h.disableShortcuts()
 		h.recordSmokeReturn()
+		h.saveOwnWindowGeometry()
 		pDestroyWindow.Call(hwnd)
 		return 0
 	case 0x0312:
@@ -259,7 +260,14 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		pKillTimer.Call(hwnd, 1)
 		pQuit.Call(0)
 		return 0 // destroy
+	case 0x0003: // WM_MOVE: normal screen bounds only
+		if h.hwnd == hwnd {
+			h.observeOwnWindowGeometry(false)
+		}
 	case 0x0005:
+		if h.hwnd == hwnd && wp == 0 {
+			h.observeOwnWindowGeometry(false)
+		}
 		h.state.FilesDetailScroll = 0
 		h.layoutNoteEditor()
 		if !h.state.IndependentDock() {

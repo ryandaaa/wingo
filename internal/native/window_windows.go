@@ -287,6 +287,9 @@ type host struct {
 	recentLast                                           time.Time
 	recentBusy, recentWasVisible                         bool
 	configPath                                           string
+	windowMemoryPath                                     string
+	windowMemory                                         model.WindowMemory
+	windowMemoryRestoring                                bool
 	audio                                                audioDevice
 	smoke                                                *smokeRun
 	backend                                              string
@@ -590,6 +593,7 @@ func Run(s *model.State) error {
 		h.startDockAutoHide()
 	}
 	h.dirty = true
+	showWindowCommand := h.restoreOwnWindowGeometry()
 	h.applyCaption()
 	if s.IndependentDock() {
 		h.renderDock()
@@ -606,8 +610,9 @@ func Run(s *model.State) error {
 		}
 		pUpdate.Call(hwnd)
 	} else if !(s.Window == "Capture" && s.IndependentWindow() && s.NativeMode && h.smoke == nil) {
-		pShow.Call(hwnd, 5)
+		pShow.Call(hwnd, showWindowCommand)
 		pUpdate.Call(hwnd)
+		h.observeOwnWindowGeometry(false)
 	}
 	if s.Window == "Capture" && s.IndependentWindow() && s.NativeMode && h.smoke == nil {
 		h.captureDirectStart = true
