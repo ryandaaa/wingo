@@ -32,6 +32,7 @@ func main() {
 	touchpadPreflight := flag.Bool("touchpad-preflight", false, "internal bounded read-only physical preflight")
 	brutalTouchpadReady := flag.String("brutal-touchpad-ready", "", "internal gesture lease readiness event")
 	brutalRegistryGuard := flag.Bool("brutal-registry-guard", false, "internal elevated fixed-setting recovery guard")
+	checkDisplayTopology := flag.Bool("check-display-topology", false, "read-only display topology and work-area readiness")
 	checkShellSettings := flag.Bool("check-shell-settings", false, "read-only check of AutoRestartShell and pending recovery backup")
 	restoreShellSettings := flag.Bool("restore-shell-settings", false, "restore saved AutoRestartShell setting using administrator consent")
 	touchpadCacheCheck := flag.Bool("touchpad-cache-check", false, "internal bounded read-only gesture cache verification")
@@ -45,6 +46,7 @@ func main() {
 	brutalTransition := flag.String("brutal-transition", "", "internal exact Explorer transition completion")
 	brutalBeat := flag.String("brutal-beat", "", "internal dock heartbeat event")
 	brutalRunReady := flag.String("brutal-run-ready", "", "internal Win+R readiness")
+	brutalWorkArea := flag.String("brutal-workarea", "", "internal exact pre-stop original work area digest")
 	brutalSurfaces := flag.String("brutal-surfaces", "", "internal exact shell surface process identities")
 	brutalShellPID := flag.Uint("brutal-shell-pid", 0, "internal exact stock Explorer PID")
 	brutalShellStarted := flag.Uint64("brutal-shell-started", 0, "internal stock Explorer creation identity")
@@ -78,6 +80,16 @@ func main() {
 	disk := flag.Bool("disk", false, "open independent read-only Disk usage")
 	sandbox := flag.Bool("sandbox", false, "use temporary sample files instead of the real home folder")
 	flag.Parse()
+	if *checkDisplayTopology {
+		if len(os.Args) != 2 || os.Args[1] != "-check-display-topology" {
+			os.Exit(2)
+		}
+		if err := native.CheckBrutalDisplayTopology(); err != nil {
+			native.ReportStartupError(err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *touchpadPreflight {
 		if len(os.Args) != 2 || os.Args[1] != "-touchpad-preflight" {
 			os.Exit(2)
@@ -185,14 +197,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Invalid Files view")
 		os.Exit(2)
 	}
-	if *brutalSurfaces != "" && !*brutalWatch {
+	if (*brutalSurfaces != "" || *brutalWorkArea != "") && !*brutalWatch {
 		os.Exit(2)
 	}
 	if *brutalWatch {
-		if *brutalSurfaces == "" || *brutalTopBarHidden == "" || *monitorMulti || *monitorPrimary || *windowMonitor != "" || *monitorDevice == "" || count != 1 || *parent == 0 || *parent > uint(^uint32(0)) || *started == 0 || *ready == "" || *stop == "" || *brutalArm == "" || *brutalBeat == "" || *brutalTransition == "" || *brutalShellPID == 0 || *brutalShellPID > uint(^uint32(0)) || *brutalShellStarted == 0 || *browse != "" || *sandbox || *overlayBrutal || *brutalRunReady != "" {
+		if *brutalSurfaces == "" || len(*brutalWorkArea) != 64 || *brutalTopBarHidden == "" || *monitorMulti || *monitorPrimary || *windowMonitor != "" || *monitorDevice == "" || count != 1 || *parent == 0 || *parent > uint(^uint32(0)) || *started == 0 || *ready == "" || *stop == "" || *brutalArm == "" || *brutalBeat == "" || *brutalTransition == "" || *brutalShellPID == 0 || *brutalShellPID > uint(^uint32(0)) || *brutalShellStarted == 0 || *browse != "" || *sandbox || *overlayBrutal || *brutalRunReady != "" {
 			os.Exit(2)
 		}
-		if err := native.RunBrutalWatch(uint32(*parent), *started, *ready, *stop, *brutalArm, *brutalBeat, *brutalTransition, uint32(*brutalShellPID), *brutalShellStarted, *monitorDevice, *brutalTopBarHidden, *brutalTouchpadReady, *brutalSurfaces); err != nil {
+		if err := native.RunBrutalWatch(uint32(*parent), *started, *ready, *stop, *brutalArm, *brutalBeat, *brutalTransition, uint32(*brutalShellPID), *brutalShellStarted, *monitorDevice, *brutalTopBarHidden, *brutalTouchpadReady, *brutalSurfaces, *brutalWorkArea); err != nil {
 			// The supervisor captures the recovery worker's diagnostic. A
 			// second blocking message box would delay the parent's recovery.
 			fmt.Fprintln(os.Stderr, err)

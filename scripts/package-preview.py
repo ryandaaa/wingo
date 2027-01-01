@@ -45,6 +45,8 @@ launchers={
  "Notes.cmd":"-notes",
  "Calculator.cmd":"-calc",
  "Photos.cmd":"-photos",
+ "Player.cmd":"-player",
+ "Check WinGo display.cmd":"-check-display-topology",
  "Task Manager.cmd":"-tasks",
  "Capture.cmd":"-capture",
  "Archives.cmd":"-archives",

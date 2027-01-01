@@ -4,6 +4,7 @@ package native
 
 import (
 	"fmt"
+	"runtime"
 
 	"github.com/ryandaaa/wingo/internal/model"
 	"golang.org/x/sys/windows"
@@ -16,9 +17,10 @@ import (
 var pEnumDisplayMonitors = user32.NewProc("EnumDisplayMonitors")
 
 type monitorChoice struct {
-	Handle uintptr
-	Info   monitorInfo
-	Device string
+	Handle       uintptr
+	Info         monitorInfo
+	Device       string
+	TopBarPixels int32
 }
 
 var monitorContexts callbackRegistry[[]monitorChoice]
@@ -30,7 +32,7 @@ var monitorCallback = syscall.NewCallback(func(m, dc, r, data uintptr) uintptr {
 	info := monitorInfoEx{}
 	info.Info.Size = uint32(unsafe.Sizeof(info))
 	if ok, _, _ := pMonitorInfo.Call(m, uintptr(unsafe.Pointer(&info))); ok != 0 {
-		*ctx = append(*ctx, monitorChoice{m, info.Info, windows.UTF16ToString(info.Device[:])})
+		*ctx = append(*ctx, monitorChoice{Handle: m, Info: info.Info, Device: windows.UTF16ToString(info.Device[:])})
 	}
 	return 1
 })
@@ -104,28 +106,90 @@ func (h *host) dockArea() (monitorInfo, error) {
 	return monitorInfo{}, fmt.Errorf("selected monitor is no longer connected; reopen WinGo dock")
 }
 
-// Never stop the single stock Explorer shell while active displays would
-// be left uncovered. Cross-check the monitor count independently.
-func brutalDisplaySnapshot(expected string) (monitorChoice, bool) {
-	count, _, _ := pSysMetric.Call(80) // SM_CMONITORS
-	if count != 1 {
-		return monitorChoice{}, false
+// Enumerate exact monitor identity, bounds and scale using two independent
+// count reads. No settings or desktop state is changed by this preflight.
+func readBrutalDisplayTopology(requireWork bool) ([]monitorChoice, []model.BrutalMonitor, error) {
+	count, _, _ := pSysMetric.Call(80)
+	if count < 1 || count > 4 {
+		return nil, nil, fmt.Errorf("unsupported active monitor count")
 	}
 	monitors := listMonitors()
-	displays := make([]model.OverlayDisplay, 0, len(monitors))
-	for _, m := range monitors {
-		displays = append(displays, model.OverlayDisplay{Device: m.Device, Primary: m.Info.Flags&1 != 0})
+	specs := make([]model.BrutalMonitor, 0, len(monitors))
+	for i, m := range monitors {
+		if m.Handle == 0 {
+			return nil, nil, fmt.Errorf("monitor handle unavailable")
+		}
+		px := monitorTopbarPixels(m.Handle)
+		monitors[i].TopBarPixels = px
+		specs = append(specs, model.BrutalMonitor{Device: m.Device, Primary: m.Info.Flags&1 != 0, Bounds: asBounds(m.Info.Monitor), Work: asBounds(m.Info.Work), TopBarPixels: px})
 	}
-	if !model.SingleBrutalDisplay(displays, int(count), expected) {
-		return monitorChoice{}, false
-	}
-	m := monitors[0]
 	again, _, _ := pSysMetric.Call(80)
-	b := m.Info.Monitor
-	return m, again == 1 && m.Handle != 0 && b.R > b.L && b.B > b.T
+	if again != count {
+		return nil, nil, fmt.Errorf("monitor count changed during preflight")
+	}
+	plan, e := model.PlanBrutalMonitorTopology(specs, int(count), requireWork)
+	if e != nil {
+		return nil, nil, e
+	}
+	return monitors, plan, nil
 }
 
+// Temporary Brutal still supports exactly one primary display. The wider
+// topology planner is foundation only; no uncovered display is allowed.
+func brutalDisplaySnapshot(expected string) (monitorChoice, bool) {
+	monitors, plan, e := readBrutalDisplayTopology(true)
+	if e != nil || len(plan) != 1 || !plan[0].Primary || expected != "" && !strings.EqualFold(expected, plan[0].Device) {
+		return monitorChoice{}, false
+	}
+	return monitors[0], true
+}
 func sameBrutalDisplay(initial monitorChoice) bool {
-	m, ok := brutalDisplaySnapshot(initial.Device)
-	return ok && m.Info.Monitor == initial.Info.Monitor
+	monitors, plan, e := readBrutalDisplayTopology(false)
+	if e != nil || len(plan) != 1 {
+		return false
+	}
+	m := monitors[0]
+	return m.Handle == initial.Handle && model.SameBrutalMonitorTopology([]model.BrutalMonitor{{Device: initial.Device, Primary: initial.Info.Flags&1 != 0, Bounds: asBounds(initial.Info.Monitor), Work: asBounds(initial.Info.Work), TopBarPixels: initial.TopBarPixels}}, plan)
+}
+
+// CheckBrutalDisplayTopology only reads display/stock shell geometry.
+// The process-local DPI awareness avoids virtualized coordinates; it is not
+// a Windows display setting or an install operation.
+func CheckBrutalDisplayTopology() error {
+	if pDPIAwareness.Find() == nil {
+		pDPIAwareness.Call(^uintptr(3))
+	}
+	monitors, plan, e := readBrutalDisplayTopology(true)
+	var report strings.Builder
+	report.WriteString("Read-only display check. No shell or work-area changes.\r\n\r\n")
+	if e != nil {
+		fmt.Fprintf(&report, "Not ready: %v", e)
+	} else {
+		fmt.Fprintf(&report, "Active displays: %d\r\n", len(plan))
+		for _, m := range plan {
+			role := "Secondary"
+			if m.Primary {
+				role = "Primary"
+			}
+			fmt.Fprintf(&report, "\r\n%s %dx%d (%s)\r\nTop bar: %d physical pixels\r\nWork area: %d, %d to %d, %d\r\n", role, m.Bounds.Right-m.Bounds.Left, m.Bounds.Bottom-m.Bounds.Top, m.Device, m.TopBarPixels, m.Work.Left, m.Work.Top, m.Work.Right, m.Work.Bottom)
+		}
+		if len(plan) != 1 {
+			report.WriteString("\r\nUse normal All Displays Overlay. Multi-display Brutal is not enabled.")
+		} else if _, _, e := requireStockExplorer(); e != nil {
+			report.WriteString("\r\nStock Explorer not verified. Current geometry only; run this check from restored Windows before trying Brutal.")
+		} else if lease := newTopBarWorkLease(plan[0].Device); !lease.matchesInitial(monitors[0]) {
+			report.WriteString("\r\nNot ready: original work area changed or could not be verified.")
+		} else {
+			fmt.Fprintf(&report, "\r\nPlanned temporary work area: %d, %d to %d, %d\r\nDisplay preflight ready. This does not certify physical shell recovery.", lease.Desired.L, lease.Desired.T, lease.Desired.R, lease.Desired.B)
+		}
+	}
+	title, _ := windows.UTF16PtrFromString("WinGo display check")
+	body, e := windows.UTF16PtrFromString(report.String())
+	if e != nil {
+		return e
+	}
+	brutalMessageBox.Call(0, uintptr(unsafe.Pointer(body)), uintptr(unsafe.Pointer(title)), 0x40)
+	runtime.KeepAlive(title)
+	runtime.KeepAlive(body)
+	return nil
 }

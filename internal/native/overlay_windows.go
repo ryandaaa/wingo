@@ -117,7 +117,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		var ok bool
 		brutalDisplay, ok = brutalDisplaySnapshot("")
 		if !ok || index != 0 {
-			return errors.New("Temporary shell requires exactly one active primary display; use normal Overlay for multiple displays")
+			return errors.New("Temporary shell requires one verified primary display with readable scale/work area; use normal Overlay for multiple displays")
 		}
 		if e := verifyNoPendingBrutalRecovery(); e != nil {
 			return e
@@ -193,6 +193,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	var gestureReady windows.Handle
 	var watchDone chan error
 	var surfaceRefs []model.SurfaceProcessRef
+	var workLease topBarWorkLease
 	var surfaceHandles []windows.Handle
 	defer func() {
 		for _, h := range surfaceHandles {
@@ -202,7 +203,10 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	watchConsumed := false
 	if brutal {
 		originalArrange, metricsOK := readMinimizedArrange()
-		workLease := newTopBarWorkLease(targets[0].Device)
+		workLease = newTopBarWorkLease(targets[0].Device)
+		if !workLease.matchesInitial(brutalDisplay) {
+			return errors.New("Could not verify original display work area; Explorer was not stopped")
+		}
 		armName, arm, err = newOverlayEvent()
 		if err != nil {
 			return err
@@ -284,6 +288,8 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 					} else {
 						result = fmt.Errorf("%v; %w", result, e)
 					}
+				} else if e := workLease.verifyRestored(); e != nil && result == nil {
+					result = e
 				}
 			}
 			if gestureOpt {
@@ -392,7 +398,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	if e != nil || !allShellSurfacesAlive(surfaceHandles) {
 		return errors.New("Temporary shell surfaces did not remain ready")
 	}
-	watchArgs := []string{"-brutal-watch", "-overlay-parent", strconv.FormatUint(uint64(pid), 10), "-overlay-started", strconv.FormatUint(self.Started, 10), "-overlay-ready", watchName, "-overlay-stop", stopName, "-brutal-arm", armName, "-brutal-beat", beatName, "-brutal-transition", transitionName, "-brutal-shell-pid", strconv.FormatUint(uint64(shellPID), 10), "-brutal-shell-started", strconv.FormatUint(shellID.Started, 10), "-overlay-device", targets[0].Device, "-brutal-topbar-hidden", topBarHiddenName, "-brutal-surfaces", encodedSurfaces}
+	watchArgs := []string{"-brutal-watch", "-overlay-parent", strconv.FormatUint(uint64(pid), 10), "-overlay-started", strconv.FormatUint(self.Started, 10), "-overlay-ready", watchName, "-overlay-stop", stopName, "-brutal-arm", armName, "-brutal-beat", beatName, "-brutal-transition", transitionName, "-brutal-shell-pid", strconv.FormatUint(uint64(shellPID), 10), "-brutal-shell-started", strconv.FormatUint(shellID.Started, 10), "-overlay-device", targets[0].Device, "-brutal-topbar-hidden", topBarHiddenName, "-brutal-surfaces", encodedSurfaces, "-brutal-workarea", workLease.fingerprint()}
 	if e = verifyNoPendingBrutalRecovery(); e != nil {
 		return e
 	}
@@ -543,8 +549,8 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	if !allShellSurfacesAlive(surfaceHandles) {
 		return errors.New("A WinGo surface exited; Windows Explorer was not stopped")
 	}
-	if !sameBrutalDisplay(brutalDisplay) {
-		return errors.New("Display configuration changed; Windows Explorer was not stopped")
+	if !sameBrutalDisplay(brutalDisplay) || newTopBarWorkLease(brutalDisplay.Device).fingerprint() != workLease.fingerprint() {
+		return errors.New("Display or original work area changed; Windows Explorer was not stopped")
 	}
 	// This is the only stock process termination path, after explicit consent
 	// and readiness. Never repeat it even if Windows restarts Explorer.

@@ -228,7 +228,7 @@ func restoreStockExplorer() error {
 
 // Worker starts before the supervisor can stop Explorer. It owns no kill
 // rights, watches exact parent identity and dock heartbeat, and fails open.
-func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName, gestureReadyName, surfaceList string) (result error) {
+func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName, gestureReadyName, surfaceList, expectedWork string) (result error) {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Recovery must run as the normal Windows user")
 	}
@@ -245,7 +245,7 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	}
 	initialDisplay, displayOK := brutalDisplaySnapshot(monitorDevice)
 	if !displayOK {
-		return errors.New("Temporary shell requires exactly one active primary display")
+		return errors.New("Temporary shell requires one verified primary display and readable scale/work area")
 	}
 	p, id, e := requireStockExplorer()
 	if e != nil || p != shellPID || id.Started != shellStarted {
@@ -364,9 +364,15 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	}
 	originalArrange, metricsOK := readMinimizedArrange()
 	workLease := newTopBarWorkLease(monitorDevice)
+	if !workLease.matchesInitial(initialDisplay) || expectedWork == "" || workLease.fingerprint() != expectedWork {
+		windows.CloseHandle(g.ready)
+		return errors.New("Supervisor and recovery worker did not agree on the original display work area")
+	}
 	workApplied := false
 	workMode := false
 	lastWorkAttempt := time.Time{}
+	var workPendingSince time.Time
+	var workPendingMode bool
 	alwaysVisible := true
 	if !allShellSurfacesAlive(surfaceHandles) {
 		windows.CloseHandle(g.ready)
@@ -405,7 +411,8 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			reason = "WinGo desktop or top bar exited"
 			break
 		}
-		if time.Since(lastDisplayCheck) >= 750*time.Millisecond {
+		displayCheckDue := time.Since(lastDisplayCheck) >= 750*time.Millisecond
+		if displayCheckDue {
 			lastDisplayCheck = time.Now()
 			if !sameBrutalDisplay(initialDisplay) {
 				reason = "Display configuration changed; returning to Windows"
@@ -432,12 +439,30 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		absent := eventIsSet(original) && stockShellAbsent()
 		if absent && status != windows.WAIT_OBJECT_0 && status != windows.WAIT_OBJECT_0+1 {
 			alwaysVisible = !eventIsSet(topBarHidden)
-			if workMode != alwaysVisible || (!workApplied && time.Since(lastWorkAttempt) >= 700*time.Millisecond) {
-				lastWorkAttempt = time.Now()
-				if workLease.apply(alwaysVisible) {
-					workApplied = true
-					workMode = alwaysVisible
+			if workApplied && workMode == alwaysVisible && displayCheckDue && !workLease.matches(alwaysVisible) {
+				workApplied = false
+			}
+			if !workApplied || workMode != alwaysVisible {
+				now := time.Now()
+				if workPendingSince.IsZero() || workPendingMode != alwaysVisible {
+					workPendingSince = now
+					workPendingMode = alwaysVisible
+					lastWorkAttempt = time.Time{}
 				}
+				if now.Sub(lastWorkAttempt) >= 700*time.Millisecond {
+					lastWorkAttempt = now
+					if workLease.apply(alwaysVisible) {
+						workApplied = true
+						workMode = alwaysVisible
+						workPendingSince = time.Time{}
+					}
+				}
+				if !workPendingSince.IsZero() && now.Sub(workPendingSince) >= 4*time.Second {
+					reason = "Could not verify the temporary top bar work area; returning to Windows"
+					break
+				}
+			} else {
+				workPendingSince = time.Time{}
 			}
 		}
 		p, id, e := requireStockExplorer()
@@ -474,6 +499,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	} // durable journal remains until the cache is verified after Explorer returns
 	if e := restoreStockExplorer(); e != nil {
 		return fmt.Errorf("%s; restore failed: %w", reason, e)
+	}
+	if e := workLease.verifyRestored(); e != nil {
+		return fmt.Errorf("%s; %w", reason, e)
 	}
 	// Report the reason only after recovery has been verified. A normal
 	// user-initiated Return is not an error.
