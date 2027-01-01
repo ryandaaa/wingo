@@ -30,6 +30,7 @@ type interactionSmoke struct {
 	shellPID      uint32
 	returnPending bool
 	findCache     *folderFindCache
+	filesPath     string
 }
 
 func (h *host) interactionFail(check string) {
@@ -257,8 +258,8 @@ func (h *host) interactionTick() {
 		}
 		h.interactionFail("Sandbox folder target available")
 	case 2:
-		path := h.state.Explorer.Tab().Current.Path
-		if !h.clickSmoke("sidebar:toggle") || !h.state.FilesSidebarHidden || h.state.Explorer.Tab().Current.Path != path {
+		s.filesPath = h.state.Explorer.Tab().Current.Path
+		if !h.clickSmoke("sidebar:toggle") || !h.state.FilesSidebarHidden || h.state.Explorer.Tab().Current.Path != s.filesPath {
 			h.interactionFail("Sidebar collapse preserves location")
 			return
 		}
@@ -266,14 +267,46 @@ func (h *host) interactionTick() {
 			h.interactionFail("Collapsed sidebar retains no grip")
 			return
 		}
+		// The renderer intentionally removes resize hit targets during
+		// animation. Exercise both completed transitions, not two clicks
+		// on the same timer tick while the sidebar is still moving.
+		s.stage, s.since = 20, time.Now()
+	case 20:
+		if !h.state.Motion.SidebarReady || h.state.Motion.SidebarProgress > .02 {
+			if time.Since(s.since) > 2*time.Second {
+				h.interactionFail("Sidebar collapse animation did not settle")
+			}
+			return
+		}
+		if !h.state.FilesSidebarHidden || h.state.Explorer.Tab().Current.Path != s.filesPath {
+			h.interactionFail("Sidebar collapse changes location after animation")
+			return
+		}
+		if _, _, ok := h.interactionHit("sidebar:resize", .5); ok {
+			h.interactionFail("Collapsed sidebar retains resize grip after animation")
+			return
+		}
 		if !h.clickSmoke("sidebar:toggle") || h.state.FilesSidebarHidden {
 			h.interactionFail("Sidebar expands")
 			return
 		}
-		h.interactionPass("Sidebar collapse and expand preserve location")
+		s.stage, s.since = 21, time.Now()
+	case 21:
+		if !h.state.Motion.SidebarReady || h.state.Motion.SidebarProgress < .98 {
+			if time.Since(s.since) > 2*time.Second {
+				h.interactionFail("Sidebar expand animation did not settle")
+			}
+			return
+		}
+		path := s.filesPath
+		if h.state.FilesSidebarHidden || h.state.Explorer.Tab().Current.Path != path {
+			h.interactionFail("Sidebar expand changes location after animation")
+			return
+		}
+		h.interactionPass("Sidebar collapse and expand settle and preserve location")
 		x, y, ok := h.interactionHit("sidebar:resize", .5)
 		if !ok {
-			h.interactionFail("Resize grip present")
+			h.interactionFail("Resize grip present after expansion")
 			return
 		}
 		h.mouseMessage(0x0201, x, y, 1)

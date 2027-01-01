@@ -46,10 +46,11 @@ foreach ($mode in @('dock','files','preview')) {
     if ($mode -ne 'preview') { $args = @("-$mode","-sandbox") }
     $p = Start-Process -FilePath (Join-Path $PWD 'dist/WinGo.exe') -ArgumentList $args -PassThru
     if (!$p.WaitForExit(45000)) { $p.Kill(); throw "Native $mode interaction timed out" }
-    if ($p.ExitCode -ne 0) { throw "Native $mode interaction failed" }
-    $result = @(Get-Content (Join-Path $env:WINGO_SMOKE_DIR 'interaction.json') | ConvertFrom-Json)
-    if ($result.Count -lt 3 -or ($result | Where-Object { !$_.Passed })) { throw "Native $mode interaction assertions failed" }
+    $report = Join-Path $env:WINGO_SMOKE_DIR 'interaction.json'
+    if (!(Test-Path $report)) { throw "Native $mode interaction report missing (exit $($p.ExitCode))" }
+    $result = @(Get-Content $report | ConvertFrom-Json)
     $result | Format-Table
+    if ($p.ExitCode -ne 0 -or $result.Count -lt 3 -or ($result | Where-Object { !$_.Passed })) { throw "Native $mode interaction assertions failed (exit $($p.ExitCode))" }
 }
 Remove-Item Env:WINGO_SMOKE_DIR,Env:WINGO_SMOKE_INTERACTION -ErrorAction SilentlyContinue
 
