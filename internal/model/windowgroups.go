@@ -8,10 +8,10 @@ import (
 )
 
 type WindowRef struct {
-	ID                                                        uint64
-	Title, Name, Path, AppID                                  string
-	Token                                                     string
-	Minimized, Maximized, CanMinimize, CanMaximize, CanResize bool
+	ID                                                                     uint64
+	Title, Name, Path, AppID                                               string
+	Token                                                                  string
+	Minimized, Maximized, CanMinimize, CanMaximize, CanResize, AlwaysOnTop bool
 }
 type ShortcutIdentity struct{ Name, Target, AppID string }
 type WindowGroup struct {

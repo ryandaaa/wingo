@@ -47,10 +47,10 @@ type shellInfo struct {
 	Type    [80]uint16
 }
 type windowApp struct {
-	Handle                                                    uintptr
-	Name, Path, Title, Token                                  string
-	Identity                                                  model.WindowIdentity
-	Minimized, Maximized, CanMinimize, CanMaximize, CanResize bool
+	Handle                                                                 uintptr
+	Name, Path, Title, Token                                               string
+	Identity                                                               model.WindowIdentity
+	Minimized, Maximized, CanMinimize, CanMaximize, CanResize, AlwaysOnTop bool
 }
 
 func listShortcuts() []model.App {
@@ -195,7 +195,8 @@ var enumCallback = syscall.NewCallback(func(hwnd, lparam uintptr) uintptr {
 	iconic, _, _ := pIsIconic.Call(hwnd)
 	zoomed, _, _ := pIsZoomed.Call(hwnd)
 	style, _, _ := pGetWindowLong.Call(hwnd, ^uintptr(15))
-	ctx.result = append(ctx.result, windowApp{Handle: hwnd, Name: name, Path: id.Path, Title: title, Token: id.Token(uint64(hwnd), title), Identity: id, Minimized: iconic != 0, Maximized: zoomed != 0, CanMinimize: style&0x20000 != 0, CanMaximize: style&0x10000 != 0, CanResize: style&0x40000 != 0 && style&0xc00000 != 0})
+	ex, _, _ := pGetWindowLong.Call(hwnd, ^uintptr(19))
+	ctx.result = append(ctx.result, windowApp{Handle: hwnd, Name: name, Path: id.Path, Title: title, Token: id.Token(uint64(hwnd), title), Identity: id, Minimized: iconic != 0, Maximized: zoomed != 0, CanMinimize: style&0x20000 != 0, CanMaximize: style&0x10000 != 0, CanResize: style&0x40000 != 0 && style&0xc00000 != 0, AlwaysOnTop: ex&8 != 0})
 	return 1
 })
 

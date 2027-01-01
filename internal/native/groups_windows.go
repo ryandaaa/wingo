@@ -57,7 +57,7 @@ func groupRefs(windows []windowApp, prior map[uintptr]identityCacheEntry, comRea
 			}
 		}
 		next[w.Handle] = id
-		out = append(out, model.WindowRef{ID: uint64(w.Handle), Title: w.Title, Name: name, Path: w.Path, AppID: id.AppID, Token: w.Token, Minimized: w.Minimized, Maximized: w.Maximized, CanMinimize: w.CanMinimize, CanMaximize: w.CanMaximize, CanResize: w.CanResize})
+		out = append(out, model.WindowRef{ID: uint64(w.Handle), Title: w.Title, Name: name, Path: w.Path, AppID: id.AppID, Token: w.Token, Minimized: w.Minimized, Maximized: w.Maximized, CanMinimize: w.CanMinimize, CanMaximize: w.CanMaximize, CanResize: w.CanResize, AlwaysOnTop: w.AlwaysOnTop})
 	}
 	return out, next
 }

@@ -333,6 +333,13 @@ func windowTargetMenu(w WindowRef) []MenuItem {
 	if w.CanResize {
 		out = append(out, MenuItem{"Arrange window", "layout-grid", "snap:choose:" + target})
 	}
+	if !w.Minimized {
+		if w.AlwaysOnTop {
+			out = append(out, MenuItem{"Remove always on top", "pin", "window:unpin-top:" + target})
+		} else {
+			out = append(out, MenuItem{"Always on top", "pin", "window:pin-top:" + target})
+		}
+	}
 	out = append(out, MenuItem{"Close window…", "x", "window:close:" + target})
 	return out
 }

@@ -167,6 +167,21 @@ func (h *host) requestWindowChange(action, raw string) bool {
 			h.state.Status = "Windows refused to maximize"
 			return true
 		}
+	case "pin-top", "unpin-top":
+		if style&0x00C00000 == 0 || !sameCloseClass(w.Identity.Class) || !sameSession(w.Identity.PID) || !ordinaryCloseProcess(w.Identity) ||
+			!w.Identity.Equal(readWindowIdentity(w.Handle, nil)) || applicationDialogOpen(w, 0) {
+			h.state.Status = "Always on top unavailable for this window"
+			return true
+		}
+		if !setWindowTopmost(w.Handle, action == "pin-top") {
+			h.state.Status = "Windows refused to change always on top"
+			return true
+		}
+		h.state.Status = "Always on top requested"
+		h.state.Panel = ""
+		h.state.Focus = ""
+		h.scheduleWindowRefresh(120)
+		return true
 	case "close":
 		// Only explicitly selected normal application windows; never kill
 		// a process or send a close to a system shell surface.
