@@ -64,3 +64,26 @@ func PlanShellWorkArea(m BrutalMonitor, verifiedTrayRects []Bounds) (ShellWorkAr
 	}
 	return plan, nil
 }
+
+type ShellWorkAreaTarget struct {
+	Monitor BrutalMonitor
+	Area    ShellWorkAreaPlan
+}
+
+// Plan every active display before accepting any target. A malformed or
+// ambiguous secondary display invalidates the complete session plan.
+func PlanShellWorkAreaSet(monitors []BrutalMonitor, activeCount int, trays []Bounds) ([]ShellWorkAreaTarget, error) {
+	topology, e := PlanBrutalMonitorTopology(monitors, activeCount, true)
+	if e != nil {
+		return nil, e
+	}
+	targets := make([]ShellWorkAreaTarget, 0, len(topology))
+	for _, m := range topology {
+		area, e := PlanShellWorkArea(m, trays)
+		if e != nil {
+			return nil, e
+		}
+		targets = append(targets, ShellWorkAreaTarget{Monitor: m, Area: area})
+	}
+	return targets, nil
+}

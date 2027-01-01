@@ -363,8 +363,8 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		}
 	}
 	originalArrange, metricsOK := readMinimizedArrange()
-	workLease := newTopBarWorkLease(monitorDevice)
-	if !workLease.matchesInitial(initialDisplay) || expectedWork == "" || workLease.fingerprint() != expectedWork {
+	workLease := newTopBarWorkLeaseSet([]monitorChoice{initialDisplay})
+	if !workLease.valid() || expectedWork == "" || workLease.fingerprint() != expectedWork {
 		windows.CloseHandle(g.ready)
 		return errors.New("Supervisor and recovery worker did not agree on the original display work area")
 	}

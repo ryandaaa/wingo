@@ -193,7 +193,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	var gestureReady windows.Handle
 	var watchDone chan error
 	var surfaceRefs []model.SurfaceProcessRef
-	var workLease topBarWorkLease
+	var workLease topBarWorkLeaseSet
 	var surfaceHandles []windows.Handle
 	defer func() {
 		for _, h := range surfaceHandles {
@@ -203,8 +203,8 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	watchConsumed := false
 	if brutal {
 		originalArrange, metricsOK := readMinimizedArrange()
-		workLease = newTopBarWorkLease(targets[0].Device)
-		if !workLease.matchesInitial(brutalDisplay) {
+		workLease = newTopBarWorkLeaseSet([]monitorChoice{brutalDisplay})
+		if !workLease.valid() {
 			return errors.New("Could not verify original display work area; Explorer was not stopped")
 		}
 		armName, arm, err = newOverlayEvent()
@@ -549,7 +549,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	if !allShellSurfacesAlive(surfaceHandles) {
 		return errors.New("A WinGo surface exited; Windows Explorer was not stopped")
 	}
-	if !sameBrutalDisplay(brutalDisplay) || newTopBarWorkLease(brutalDisplay.Device).fingerprint() != workLease.fingerprint() {
+	if !sameBrutalDisplay(brutalDisplay) || newTopBarWorkLeaseSet([]monitorChoice{brutalDisplay}).fingerprint() != workLease.fingerprint() {
 		return errors.New("Display or original work area changed; Windows Explorer was not stopped")
 	}
 	// This is the only stock process termination path, after explicit consent

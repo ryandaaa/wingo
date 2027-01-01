@@ -90,3 +90,29 @@ func TestNativeStockTrayGeometryReadOnly(t *testing.T) {
 	}
 	t.Logf("Read %d verified stock tray rectangle(s), no setting changes", len(rects))
 }
+
+func TestWorkAreaSetFingerprintOrderAndCompleteness(t *testing.T) {
+	a := topBarWorkLease{Device: "DISPLAY1", Handle: 1, TopBarPixels: 32, Monitor: rect{0, 0, 1280, 720}, Original: rect{0, 0, 1280, 680}, Base: rect{0, 0, 1280, 720}, Desired: rect{0, 32, 1280, 720}, Valid: true}
+	b := a
+	b.Device = "DISPLAY2"
+	b.Handle = 2
+	b.Monitor = rect{-1280, 0, 0, 720}
+	b.Original = b.Monitor
+	b.Base = b.Monitor
+	b.Desired = rect{-1280, 32, 0, 720}
+	x := topBarWorkLeaseSet{[]topBarWorkLease{a, b}}
+	y := topBarWorkLeaseSet{[]topBarWorkLease{b, a}}
+	if x.fingerprint() == "" || x.fingerprint() != y.fingerprint() {
+		t.Fatal("order changed set identity")
+	}
+	if x.fingerprint() == (topBarWorkLeaseSet{[]topBarWorkLease{a}}).fingerprint() {
+		t.Fatal("missing display not detected")
+	}
+	y.Leases[0].Original.B--
+	if x.fingerprint() == y.fingerprint() {
+		t.Fatal("changed secondary work area ignored")
+	}
+	if (topBarWorkLeaseSet{[]topBarWorkLease{a, a}}).valid() {
+		t.Fatal("duplicate display accepted")
+	}
+}

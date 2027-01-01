@@ -63,7 +63,10 @@ func newTopBarWorkLease(device string) topBarWorkLease {
 	if e != nil {
 		return topBarWorkLease{}
 	}
-	return topBarWorkLease{Device: device, Handle: m.Handle, TopBarPixels: px, Monitor: m.Info.Monitor, Original: rect{plan.Original.Left, plan.Original.Top, plan.Original.Right, plan.Original.Bottom}, Base: rect{plan.Base.Left, plan.Base.Top, plan.Base.Right, plan.Base.Bottom}, Desired: rect{plan.Desired.Left, plan.Desired.Top, plan.Desired.Right, plan.Desired.Bottom}, Valid: true}
+	return leaseFromPlan(m, px, plan)
+}
+func leaseFromPlan(m monitorChoice, px int32, plan model.ShellWorkAreaPlan) topBarWorkLease {
+	return topBarWorkLease{Device: m.Device, Handle: m.Handle, TopBarPixels: px, Monitor: m.Info.Monitor, Original: rect{plan.Original.Left, plan.Original.Top, plan.Original.Right, plan.Original.Bottom}, Base: rect{plan.Base.Left, plan.Base.Top, plan.Base.Right, plan.Base.Bottom}, Desired: rect{plan.Desired.Left, plan.Desired.Top, plan.Desired.Right, plan.Desired.Bottom}, Valid: true}
 }
 func (l topBarWorkLease) apply(alwaysVisible bool) bool {
 	if !l.Valid || !stockShellAbsent() {

@@ -55,3 +55,20 @@ func TestShellWorkAreaAllEdgesAndAutoHide(t *testing.T) {
 		}
 	}
 }
+
+func TestShellWorkAreaSetRejectsPartialPlan(t *testing.T) {
+	a := BrutalMonitor{Device: "DISPLAY1", Primary: true, Bounds: Bounds{0, 0, 1280, 720}, Work: Bounds{0, 0, 1280, 680}, TopBarPixels: 32}
+	b := BrutalMonitor{Device: "DISPLAY2", Bounds: Bounds{-1280, 0, 0, 720}, Work: Bounds{-1280, 40, 0, 720}, TopBarPixels: 40}
+	trays := []Bounds{{0, 680, 1280, 720}, {-1280, 0, 0, 40}}
+	set, e := PlanShellWorkAreaSet([]BrutalMonitor{b, a}, 2, trays)
+	if e != nil || len(set) != 2 || set[0].Monitor.Device != a.Device || set[1].Monitor.Device != b.Device {
+		t.Fatalf("set %+v %v", set, e)
+	}
+	if set[0].Area.Desired != (Bounds{0, 32, 1280, 720}) || set[1].Area.Desired != (Bounds{-1280, 40, 0, 720}) {
+		t.Fatal("incorrect independent targets")
+	}
+	b.Work = Bounds{-1280, 685, 0, 720}
+	if set, e := PlanShellWorkAreaSet([]BrutalMonitor{a, b}, 2, trays); e == nil || set != nil {
+		t.Fatal("partial plan accepted", set, e)
+	}
+}
