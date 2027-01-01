@@ -73,7 +73,8 @@ func (h *host) activateSwitcherTarget(token string) {
 		pSwitchToWindow.Call(w.Handle, 1)
 	}
 	h.switchFocus.Attempts = 1
-	if actual, _, _ := pForeground.Call(); actual == w.Handle {
+	if actual, _, _ := pForeground.Call(); h.switcherFocusMatches(w, actual) {
+		h.rememberSwitcherForeground(actual, true)
 		h.stopSwitchFocus()
 		h.scheduleWindowRefresh(20)
 	} else if n, _, _ := pSetTimer.Call(h.hwnd, 23, 30, 0); n == 0 {
@@ -88,7 +89,8 @@ func (h *host) tickSwitchFocus() {
 		return
 	}
 	fg, _, _ := pForeground.Call()
-	if fg == t.Target.Handle {
+	if h.switcherFocusMatches(t.Target, fg) {
+		h.rememberSwitcherForeground(fg, true)
 		h.stopSwitchFocus()
 		h.scheduleWindowRefresh(20)
 		return
@@ -114,7 +116,9 @@ func (h *host) tickSwitchFocus() {
 	}
 	// Keep the user's original selection only; never activate unrelated windows.
 	if t.Attempts == 1 {
-		if trySelectedForeground(t.Target) {
+		trySelectedForeground(t.Target)
+		if actual, _, _ := pForeground.Call(); h.switcherFocusMatches(t.Target, actual) {
+			h.rememberSwitcherForeground(actual, true)
 			h.stopSwitchFocus()
 			h.scheduleWindowRefresh(20)
 			return

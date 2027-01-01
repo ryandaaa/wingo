@@ -80,6 +80,10 @@ func (h *host) finishWindowDiscovery() {
 		h.windows = result.Windows
 		h.windowRefs = result.Refs
 		h.windowIDs = result.Identifiers
+		h.switcherHistory.Reconcile(h.switcherCards())
+		if fg, _, _ := pForeground.Call(); fg != 0 {
+			h.rememberSwitcherForeground(fg, false)
+		}
 		h.reconcileWindows()
 		h.hideMinimizedCaptionStubs()
 		h.updateTiling(false)

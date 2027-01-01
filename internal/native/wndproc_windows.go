@@ -1513,6 +1513,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.applyBrightness()
 		h.redraw(hwnd)
 		return 0
+	case 0x8070: // actual foreground WinEvent; ignore stale delivery
+		h.rememberSwitcherForeground(wp, false)
+		h.scheduleWindowRefresh(120)
+		return 0
 	case 0x8013:
 		h.scheduleWindowRefresh(120)
 		return 0

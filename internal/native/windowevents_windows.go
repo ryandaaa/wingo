@@ -14,6 +14,10 @@ var eventCallback = syscall.NewCallback(func(hook uintptr, event uint32, hwnd ui
 	if h == nil || h.hwnd == 0 || hwnd == 0 || hwnd == h.hwnd || objectID != 0 || childID != 0 {
 		return 0
 	}
+	if event == 3 {
+		pPostMessage.Call(h.hwnd, 0x8070, hwnd, 0)
+		return 0
+	}
 	if event == 0x0a || event == 0x0b {
 		pPostMessage.Call(h.hwnd, 0x8047, hwnd, uintptr(event))
 		return 0

@@ -178,6 +178,7 @@ type host struct {
 	brutalHook                                           *brutalRunHook
 	desktopFileResults                                   chan desktopFilesResult
 	switcherOrigin                                       string
+	switcherHistory                                      model.SwitcherHistory
 	startFocusAcquiring                                  bool
 	panelScrollDrag                                      panelScrollDrag
 	panelScrollUntil                                     time.Time

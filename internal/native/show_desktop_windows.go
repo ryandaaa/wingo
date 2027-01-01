@@ -23,6 +23,10 @@ func (h *host) showDesktopAction() {
 		h.scheduleWindowRefresh(120)
 		return
 	}
+	if fg, _, _ := pForeground.Call(); fg != 0 {
+		h.rememberSwitcherForeground(fg, false)
+	}
+	h.showDesktopAt = time.Now()
 	windows := windowList(h.hwnd)
 	h.showDesktopSaved = nil
 	// Never touch an unselected hidden/minimized, shell, other-user or
@@ -62,6 +66,7 @@ func (h *host) restoreShowDesktop() {
 		h.state.DesktopShown = false
 		return
 	}
+	h.showDesktopAt = time.Now()
 	n := 0
 	// Reverse enumeration order restores frontmost window last.
 	for i := len(h.showDesktopSaved) - 1; i >= 0; i-- {

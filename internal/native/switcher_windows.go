@@ -8,25 +8,21 @@ func (h *host) stepWindowSwitcher(direction int) {
 	s := h.state
 	if s.Panel != "Window switcher" {
 		fg, _, _ := pForeground.Call()
+		// Actual foreground is the only one promoted in history. An
+		// asynchronous pending target may anchor this next gesture, but
+		// must not become the recorded most-recent app without readback.
+		h.rememberSwitcherForeground(fg, false)
 		if h.switchFocus.Target.Handle != 0 && (fg == 0 || fg == h.hwnd || fg == h.switchFocus.Origin || fg == h.switchFocus.Prior) {
 			fg = h.switchFocus.Target.Handle
+		} else if fg == h.hwnd {
+			fg = h.focusBeforeDock
 		}
 		h.stopSwitchFocus()
-		s.SwitcherWindows = nil
+		anchor := h.switcherKeyForForeground(fg)
+		s.SwitcherWindows, s.SwitcherIndex = h.switcherHistory.Order(h.switcherCards(), anchor)
 		h.switcherOrigin = ""
-		s.SwitcherIndex = -1
-		for _, w := range h.windowRefs {
-			if w.Token == "" || w.ID == uint64(h.hwnd) {
-				continue
-			}
-			if len(s.SwitcherWindows) >= 128 {
-				break
-			}
-			if w.ID == uint64(fg) {
-				s.SwitcherIndex = len(s.SwitcherWindows)
-				h.switcherOrigin = w.ActionID()
-			}
-			s.SwitcherWindows = append(s.SwitcherWindows, w)
+		if s.SwitcherIndex >= 0 {
+			h.switcherOrigin = s.SwitcherWindows[s.SwitcherIndex].ActionID()
 		}
 		if len(s.SwitcherWindows) == 0 {
 			return
