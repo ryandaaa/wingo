@@ -31,3 +31,9 @@ Use the latest CI-green staging package, not a build whose CI is still running. 
 | Return to Windows | Original Explorer/work area restored; no pending recovery backup; verify Check WinGo settings.cmd. |
 
 For a failure, record build checkpoint, exact action, observed result, and whether it reproduces after an idle wait. Avoid sending document contents or personal application titles. For performance use the [measurement guide](docs/PERFORMANCE-MEASUREMENT.md), measuring idle and representative workloads separately. Current staging is not a production login shell.
+
+### CP163–165 follow-up (when the device is available)
+
+- Set a custom ordinary app shortcut, reset that row and verify the effective key displayed. A conflict must not silently steal another binding. Win+R and the recovery chord remain protected in temporary mode.
+- In staging, ask a harmless foreground-capable app to flash its own taskbar button while another app is foreground. If Windows delivers the shell hint, the top-bar attention indicator opens the window overview; selecting the requested window clears its hint on actual foreground change. No synthetic alert indicates success, and app progress bars remain unsupported.
+- Connect a disposable/test Android phone (unlocked, USB file transfer enabled) or other WPD portable storage device, then open **Files → Portable devices**. Check the real device name, storage and folder metadata, navigation back/up, and disconnect/refresh. This checkpoint deliberately reads only names/type/size; it does not open/download media, write, delete or enumerate contact/service stores. A discovery-capability fixture with no attached device is not hardware validation.
