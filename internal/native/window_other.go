@@ -17,7 +17,7 @@ func RunOverlay(int, bool) error { return errors.New("WinGo Overlay runs on Wind
 func RunOverlayAll(bool) error { return errors.New("WinGo Overlay runs on Windows only") }
 
 func RunBrutal(int, bool) error { return errors.New("WinGo temporary shell runs on Windows only") }
-func RunBrutalWatch(uint32, uint64, string, string, string, string, string, uint32, uint64, string, string) error {
+func RunBrutalWatch(uint32, uint64, string, string, string, string, string, uint32, uint64, string, string, string) error {
 	return errors.New("WinGo recovery runs on Windows only")
 }
 
@@ -34,3 +34,7 @@ func RunBrutalRegistryGuard(uint32, uint64, string, string) error {
 func RestoreBrutalRegistrySettings() error { return errors.New("WinGo recovery runs on Windows only") }
 
 func CheckBrutalRegistrySettings() error { return errors.New("WinGo recovery runs on Windows only") }
+
+func RunBrutalWithGestures(int, bool, bool) error {
+	return errors.New("WinGo temporary gesture shell runs on Windows only")
+}

@@ -233,7 +233,14 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.saveOwnWindowGeometry()
 		pDestroyWindow.Call(hwnd)
 		return 0
+	case 0x00ff: // WM_INPUT; DefWindowProc still handles raw-input cleanup
+		h.handleDockTouchpadRaw(lp)
+	case 0x00fe: // WM_INPUT_DEVICE_CHANGE
+		if wp == 2 {
+			h.handleDockTouchpadRemoval(lp)
+		}
 	case 0x0312:
+		h.interruptDockTouchpad()
 		h.onShortcut(wp)
 		return 0
 	case 0x031D:
@@ -1564,6 +1571,10 @@ func wndProc(hwnd uintptr, msg uint32, wp, lp uintptr) uintptr {
 		h.redraw(hwnd)
 		return 0
 	case 0x0113:
+		if wp == touchpadRuntimeTimer {
+			h.tickDockTouchpad()
+			return 0
+		}
 		if wp == 25 {
 			h.tickPanelScrollIndicator()
 			return 0

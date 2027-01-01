@@ -172,6 +172,7 @@ type host struct {
 	overlayShellPID                                      uint32
 	overlayShellStarted                                  uint64
 	brutalBeat, brutalRunReady                           windows.Handle
+	touchpadRuntime                                      *dockTouchpadRuntime
 	brutalWinR, brutalArmSeen, brutalNeedsRunHook        bool
 	showDesktopSaved                                     []model.ShowDesktopRecord
 	showDesktopAt                                        time.Time

@@ -123,6 +123,7 @@ type State struct {
 	TopBarManuallyHidden                                                                  bool
 	OverlayArm, OverlayBeat, OverlayRunReady                                              string
 	OverlayTopBarHidden                                                                   string
+	OverlayTouchpadReady                                                                  string
 	QuickTiles                                                                            []string
 	Places                                                                                []Place
 	Drives                                                                                []Drive

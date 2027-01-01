@@ -28,6 +28,9 @@ func main() {
 	overlay := flag.Bool("overlay", false, "opt-in guarded desktop and dock alongside Explorer; never changes Windows logon shell")
 	brutal := flag.Bool("brutal", false, "experimental temporary Explorer stop; requires explicit native confirmation and recovery watchdog")
 	brutalGuarded := flag.Bool("brutal-guarded", false, "experimental WinRust-style temporary AutoRestartShell lease with UAC and durable restore")
+	gestures := flag.Bool("gestures", false, "optional verified temporary three-finger gesture takeover")
+	touchpadPreflight := flag.Bool("touchpad-preflight", false, "internal bounded read-only physical preflight")
+	brutalTouchpadReady := flag.String("brutal-touchpad-ready", "", "internal gesture lease readiness event")
 	brutalRegistryGuard := flag.Bool("brutal-registry-guard", false, "internal elevated fixed-setting recovery guard")
 	checkShellSettings := flag.Bool("check-shell-settings", false, "read-only check of AutoRestartShell and pending recovery backup")
 	restoreShellSettings := flag.Bool("restore-shell-settings", false, "restore saved AutoRestartShell setting using administrator consent")
@@ -72,6 +75,22 @@ func main() {
 	disk := flag.Bool("disk", false, "open independent read-only Disk usage")
 	sandbox := flag.Bool("sandbox", false, "use temporary sample files instead of the real home folder")
 	flag.Parse()
+	if *touchpadPreflight {
+		if len(os.Args) != 2 || os.Args[1] != "-touchpad-preflight" {
+			os.Exit(2)
+		}
+		if err := native.RunTouchpadPreflight(25); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if *gestures && !(*brutal || *brutalGuarded) {
+		os.Exit(2)
+	}
+	if *brutalTouchpadReady != "" && !(*brutalWatch || (*overlayBrutal && *dock)) {
+		os.Exit(2)
+	}
 	if *touchpadCacheCheck || *touchpadCacheRefresh || *checkTouchpadSettings || *restoreTouchpadSettings {
 		if len(os.Args) != 2 {
 			os.Exit(2)
@@ -167,7 +186,7 @@ func main() {
 		if *brutalTopBarHidden == "" || *monitorMulti || *monitorPrimary || *windowMonitor != "" || *monitorDevice == "" || count != 1 || *parent == 0 || *parent > uint(^uint32(0)) || *started == 0 || *ready == "" || *stop == "" || *brutalArm == "" || *brutalBeat == "" || *brutalTransition == "" || *brutalShellPID == 0 || *brutalShellPID > uint(^uint32(0)) || *brutalShellStarted == 0 || *browse != "" || *sandbox || *overlayBrutal || *brutalRunReady != "" {
 			os.Exit(2)
 		}
-		if err := native.RunBrutalWatch(uint32(*parent), *started, *ready, *stop, *brutalArm, *brutalBeat, *brutalTransition, uint32(*brutalShellPID), *brutalShellStarted, *monitorDevice, *brutalTopBarHidden); err != nil {
+		if err := native.RunBrutalWatch(uint32(*parent), *started, *ready, *stop, *brutalArm, *brutalBeat, *brutalTransition, uint32(*brutalShellPID), *brutalShellStarted, *monitorDevice, *brutalTopBarHidden, *brutalTouchpadReady); err != nil {
 			// The supervisor captures the recovery worker's diagnostic. A
 			// second blocking message box would delay the parent's recovery.
 			fmt.Fprintln(os.Stderr, err)
@@ -184,7 +203,9 @@ func main() {
 			os.Exit(2)
 		}
 		var err error
-		if *brutalGuarded {
+		if *gestures {
+			err = native.RunBrutalWithGestures(*monitor, *dark, *brutalGuarded)
+		} else if *brutalGuarded {
 			err = native.RunBrutalGuarded(*monitor, *dark)
 		} else if *brutal {
 			err = native.RunBrutal(*monitor, *dark)
@@ -269,6 +290,7 @@ func main() {
 	s.OverlayBeat = *brutalBeat
 	s.OverlayRunReady = *brutalRunReady
 	s.OverlayTopBarHidden = *brutalTopBarHidden
+	s.OverlayTouchpadReady = *brutalTouchpadReady
 	switch {
 	case *desktop:
 		s.Surface = model.SurfaceDesktop

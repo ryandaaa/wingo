@@ -11,7 +11,7 @@ WinGo is an independent native Go implementation, informed by the behavior of Wi
 | Files | List/grid/columns, vertical tabs, scoped mutation, history, details, verified safe eject action | Windows drag/drop, shell dialogs, removable hardware and edge cases need physical QA |
 | Built-ins | Notes, Photos, Calculator, Task Manager, Disk Usage, Archives, Capture, Clipboard and inspection tools | Earlier builds tested; full feature verification incomplete |
 | Tray | Strict model and dormant owner-validated adapter | Live third-party registration/callbacks not enabled |
-| Touchpad | Verified-descriptor input decoder, read-only diagnostic, gesture router and two-phase recovery foundation | Physical recognition/cache tests and guarded live activation pending; no global gesture reconfiguration in preview |
+| Touchpad | Verified input decoder, diagnostic, experimental opt-in three-finger session with watchdog recovery | Physical recognition/cache suppression and restoration unverified; four-finger takeover disabled; ordinary modes unchanged |
 | Production logon | Design/readiness gate only | No permanent shell registration or production installation |
 
 See [production gate](docs/PRODUCTION-GATE.md) and [integration notes](docs/INTEGRATIONS.md). No numerical completion percentage is inferred from cross-compilation or screenshots.

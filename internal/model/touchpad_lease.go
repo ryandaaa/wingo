@@ -207,3 +207,11 @@ func RestoreTouchpadThreeLease(s TouchpadThreeStore, verifyCache func() error) (
 	}
 	return out, s.ClearBackup()
 }
+
+// RestoreTouchpadThreeRegistry performs the first recovery phase before
+// Explorer relaunch. It intentionally keeps the journal until the second
+// phase verifies the restored live Windows cache.
+func RestoreTouchpadThreeRegistry(s TouchpadThreeStore) (TouchpadRestoreOutcome, error) {
+	out, _, e := restoreTouchpadThreeValues(s)
+	return out, e
+}

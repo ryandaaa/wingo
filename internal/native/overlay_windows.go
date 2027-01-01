@@ -85,13 +85,20 @@ func validOverlayEvent(name string) bool {
 // The supervisor only owns its WinGo surfaces (two per selected display).
 // Parent death or any intentional/failed child exit asks all others to close. Do not use
 // a kill-on-close Job: programs opened from the dock must stay alive.
-func RunOverlay(index int, dark bool) error { return runOverlayMode(index, dark, false, false, false) }
-func RunOverlayAll(dark bool) error         { return runOverlayMode(0, dark, false, true, false) }
-func RunBrutal(index int, dark bool) error  { return runOverlayMode(index, dark, true, false, false) }
-func RunBrutalGuarded(index int, dark bool) error {
-	return runOverlayMode(index, dark, true, false, true)
+func RunOverlay(index int, dark bool) error {
+	return runOverlayMode(index, dark, false, false, false, false)
 }
-func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result error) {
+func RunOverlayAll(dark bool) error { return runOverlayMode(0, dark, false, true, false, false) }
+func RunBrutal(index int, dark bool) error {
+	return runOverlayMode(index, dark, true, false, false, false)
+}
+func RunBrutalGuarded(index int, dark bool) error {
+	return runOverlayMode(index, dark, true, false, true, false)
+}
+func RunBrutalWithGestures(index int, dark, registryGuarded bool) error {
+	return runOverlayMode(index, dark, true, false, registryGuarded, true)
+}
+func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bool) (result error) {
 	if brutal && pDPIAwareness.Find() == nil {
 		pDPIAwareness.Call(^uintptr(3))
 	}
@@ -110,7 +117,7 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 			return e
 		}
 	}
-	if brutal && !askBrutalConsent(registryGuarded) {
+	if brutal && !askBrutalConsent(registryGuarded, gestureOpt) {
 		return nil
 	}
 	sessionLock, err := overlayMutex("ShellSession", "current-session")
@@ -118,6 +125,15 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 		return err
 	}
 	defer windows.CloseHandle(sessionLock)
+	if gestureOpt {
+		ok, e := runTouchpadPhysicalPreflight()
+		if e != nil {
+			return e
+		}
+		if !ok {
+			return nil
+		}
+	}
 	monitors := listMonitors()
 	displays := make([]model.OverlayDisplay, 0, len(monitors))
 	for _, m := range monitors {
@@ -164,6 +180,8 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 	}
 	var armName, beatName, runReadyName, transitionName, topBarHiddenName string
 	var arm, beat, runReady, transitionDone, topBarHidden windows.Handle
+	var gestureReadyName string
+	var gestureReady windows.Handle
 	var watchDone chan error
 	watchConsumed := false
 	if brutal {
@@ -194,11 +212,21 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 			return err
 		}
 		defer windows.CloseHandle(topBarHidden)
+		if gestureOpt {
+			gestureReadyName, gestureReady, err = newOverlayEvent()
+			if err != nil {
+				return err
+			}
+			defer windows.CloseHandle(gestureReady)
+		}
 		// If the watchdog failed, the still-live supervisor also restores Explorer.
 		// A successful armed run waits for the independent process before exiting.
 		defer func() {
 			windows.SetEvent(transitionDone)
 			windows.SetEvent(stopEvent)
+			if gestureOpt {
+				_ = windows.ResetEvent(gestureReady)
+			}
 			if watchDone != nil && !watchConsumed {
 				select {
 				case e := <-watchDone:
@@ -214,6 +242,9 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 				case <-time.After(15 * time.Second):
 				}
 			}
+			if gestureOpt {
+				_ = recoverPendingTouchpad(false)
+			} // restore values first, keep journal
 			if eventIsSet(arm) {
 				// Supervisor duplicates recovery of the session-only flag
 				// if the independent watchdog closed unexpectedly.
@@ -226,6 +257,15 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 						result = e
 					} else {
 						result = fmt.Errorf("%v; %w", result, e)
+					}
+				}
+			}
+			if gestureOpt {
+				if e := recoverPendingTouchpad(true); e != nil {
+					if result == nil {
+						result = e
+					} else {
+						result = fmt.Errorf("%v; gesture recovery pending: %w", result, e)
 					}
 				}
 			}
@@ -247,6 +287,9 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 		}
 		if brutal {
 			args = append(args, "-overlay-brutal", "-brutal-arm", armName, "-brutal-beat", beatName, "-brutal-run-ready", runReadyName, "-brutal-topbar-hidden", topBarHiddenName)
+			if gestureOpt && mode == "-dock" {
+				args = append(args, "-brutal-touchpad-ready", gestureReadyName)
+			}
 		}
 		if dark {
 			args = append(args, "-dark")
@@ -305,6 +348,12 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 	}
 	defer windows.CloseHandle(watchReady)
 	watchArgs := []string{"-brutal-watch", "-overlay-parent", strconv.FormatUint(uint64(pid), 10), "-overlay-started", strconv.FormatUint(self.Started, 10), "-overlay-ready", watchName, "-overlay-stop", stopName, "-brutal-arm", armName, "-brutal-beat", beatName, "-brutal-transition", transitionName, "-brutal-shell-pid", strconv.FormatUint(uint64(shellPID), 10), "-brutal-shell-started", strconv.FormatUint(shellID.Started, 10), "-overlay-device", targets[0].Device, "-brutal-topbar-hidden", topBarHiddenName}
+	if e = verifyNoPendingBrutalRecovery(); e != nil {
+		return e
+	}
+	if gestureOpt {
+		watchArgs = append(watchArgs, "-brutal-touchpad-ready", gestureReadyName)
+	}
 	watcher := exec.Command(exe, watchArgs...)
 	var watchDiagnostic bytes.Buffer
 	watcher.Stderr = &watchDiagnostic
@@ -366,13 +415,26 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded bool) (result 
 		}
 		return errors.New("Temporary shell readiness timed out; Windows will be restored")
 	}
-	if e = waitForReady(watchReady, 8*time.Second); e != nil {
+	waitTime := 8 * time.Second
+	if gestureOpt {
+		waitTime = 20 * time.Second
+	}
+	if e = waitForReady(watchReady, waitTime); e != nil {
 		return e
 	}
-	// Check again after surface/watchdog preflight, before any new lease or Explorer transition.
-	if e = verifyNoPendingBrutalRecovery(); e != nil {
+	// The opted-in watchdog owns its own touchpad journal by now; require
+	// its verified readiness, and independently refuse an old shell journal.
+	if gestureOpt {
+		if !eventIsSet(gestureReady) {
+			return errors.New("Touchpad lease was not ready")
+		}
+		if _, pending, e := (restartRegistryStore{}).ReadBackup(); e != nil || pending {
+			return errors.New("Pending Windows shell recovery; restore first")
+		}
+	} else if e = verifyNoPendingBrutalRecovery(); e != nil {
 		return e
 	}
+
 	// Opt-in WinRust-style temporary setting lease. The normal guardian
 	// is already ready before the separate elevated worker can write zero.
 	var registryGuard *shellRegistryGuardian
@@ -469,7 +531,14 @@ func openOverlayChildGuard(s *model.State) (overlayChildGuard, error) {
 	}
 	if s.OverlayBrutal {
 		seen := map[string]bool{}
-		for _, name := range []string{s.OverlayReady, s.OverlayStop, s.OverlayArm, s.OverlayBeat, s.OverlayRunReady, s.OverlayTopBarHidden} {
+		names := []string{s.OverlayReady, s.OverlayStop, s.OverlayArm, s.OverlayBeat, s.OverlayRunReady, s.OverlayTopBarHidden}
+		if s.OverlayTouchpadReady != "" {
+			if !s.IndependentDock() {
+				return overlayChildGuard{}, errors.New("Touchpad input requires the dock child")
+			}
+			names = append(names, s.OverlayTouchpadReady)
+		}
+		for _, name := range names {
 			if !validOverlayEvent(name) || seen[name] {
 				return overlayChildGuard{}, errors.New("Invalid temporary shell events")
 			}

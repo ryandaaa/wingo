@@ -282,3 +282,47 @@ func RestoreTouchpadGestureSettings() error {
 	runtime.KeepAlive(body)
 	return nil
 }
+
+func (l *temporaryTouchpadLease) restoreRegistry() error {
+	if l == nil || l.closed {
+		return nil
+	}
+	_, e := model.RestoreTouchpadThreeRegistry(l.store)
+	return e
+}
+func (l *temporaryTouchpadLease) healthy() bool {
+	if l == nil || l.closed {
+		return false
+	}
+	current, e := model.ReadTouchpadThreeSettings(l.store)
+	if e != nil || current != model.ThreeGestureDisabledSettings() {
+		return false
+	}
+	_, pending, e := l.store.Backup()
+	return e == nil && pending
+}
+func recoverPendingTouchpad(verifyCache bool) error {
+	// Look for a journal before opening a hardware settings key. This is
+	// also safe on a machine where the preflight refused gesture takeover.
+	if _, pending, e := (touchpadRegistryStore{}).Backup(); e != nil {
+		return e
+	} else if !pending {
+		return nil
+	}
+	lock, e := touchpadRecoveryMutex()
+	if e != nil {
+		return e
+	} // A live guardian still owns it; never compete.
+	defer windows.CloseHandle(lock)
+	store, e := openTouchpadRegistryStore(true)
+	if e != nil {
+		return e
+	}
+	defer store.key.Close()
+	if verifyCache {
+		_, e = restoreTouchpadAndRefresh(store)
+	} else {
+		_, e = model.RestoreTouchpadThreeRegistry(store)
+	}
+	return e
+}

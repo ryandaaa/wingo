@@ -43,12 +43,16 @@ func stockExplorerPath() (string, error) {
 	return filepath.Join(root, "explorer.exe"), nil
 }
 
-func askBrutalConsent(registryGuarded bool) bool {
+func askBrutalConsent(registryGuarded, gestureOpt bool) bool {
 	title, _ := windows.UTF16PtrFromString("WinGo Bloom — temporary shell")
 	text := "Temporarily stop the Windows Explorer desktop and taskbar?\r\n\r\nFinish or cancel any Explorer file transfers and close its folder windows first. WinGo will not change the logon shell, registry or startup settings. Other apps stay open. WinGo reserves the thin top bar area for this session; recovery restores the original work area.\r\n\r\nReturn with Win+R and explorer.exe, Ctrl+Alt+R, or Ctrl+Alt+Shift+F12. If WinGo fails, Ctrl+Shift+Esc > Run new task > explorer.exe. An independent recovery process watches WinGo. If Windows restarts Explorer automatically, WinGo returns to safe mode.\r\n\r\nThis experimental mode has not been tested on your machine. Continue?"
 	if registryGuarded {
 		text = strings.Replace(text, "logon shell, registry or startup settings", "logon shell or startup settings", 1)
 		text = "WinGo will request administrator consent to temporarily set the machine-wide AutoRestartShell DWORD to 0. It saves the original value (or absence) to a protected recovery backup and restores it when WinGo exits. No sign-in shell or startup setting is changed. If power is lost or both guardians fail, run Restore WinGo settings.cmd to restore the saved value. Use only your own idle Windows session.\r\n\r\n" + text
+	}
+	if gestureOpt {
+		text = strings.Replace(text, "logon shell, registry or startup settings", "logon shell or startup settings", 1)
+		text = "The experimental gesture option may temporarily change only the current user's three-finger settings after a separate read-only physical test. Their original values and cache recovery are guarded by WinGo. Two- and four-finger settings stay unchanged; Restore WinGo gestures.cmd can recover a pending backup.\r\n\r\n" + text
 	}
 	body, _ := windows.UTF16PtrFromString(text)
 	// YES/NO, warning icon, second/default No, foreground.
@@ -222,12 +226,17 @@ func restoreStockExplorer() error {
 
 // Worker starts before the supervisor can stop Explorer. It owns no kill
 // rights, watches exact parent identity and dock heartbeat, and fails open.
-func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName string) error {
+func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, transition string, shellPID uint32, shellStarted uint64, monitorDevice, topBarHiddenName, gestureReadyName string) (result error) {
 	if windows.GetCurrentProcessToken().IsElevated() {
 		return errors.New("Recovery must run as the normal Windows user")
 	}
 	if topBarHiddenName == arm || topBarHiddenName == beat || topBarHiddenName == ready || topBarHiddenName == stop || topBarHiddenName == transition || arm == beat || arm == ready || arm == stop || beat == ready || beat == stop || transition == arm || transition == beat || transition == ready || transition == stop {
 		return errors.New("Recovery events must be unique")
+	}
+	if gestureReadyName != "" {
+		if !validOverlayEvent(gestureReadyName) || gestureReadyName == ready || gestureReadyName == stop || gestureReadyName == arm || gestureReadyName == beat || gestureReadyName == transition || gestureReadyName == topBarHiddenName {
+			return errors.New("Invalid or duplicate gesture recovery event")
+		}
 	}
 	p, id, e := requireStockExplorer()
 	if e != nil || p != shellPID || id.Started != shellStarted {
@@ -281,6 +290,46 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		return e
 	}
 	defer windows.CloseHandle(recoverStop)
+	var touchLease *temporaryTouchpadLease
+	var gestureReady windows.Handle
+	if gestureReadyName != "" {
+		gestureReady, e = openBrutalEvent(gestureReadyName, windows.SYNCHRONIZE|windows.EVENT_MODIFY_STATE)
+		if e != nil {
+			windows.CloseHandle(g.ready)
+			return e
+		}
+		defer windows.CloseHandle(gestureReady)
+		if eventIsSet(g.parent) || eventIsSet(g.stop) {
+			windows.CloseHandle(g.ready)
+			return errors.New("Gesture session canceled before takeover")
+		}
+		touchLease, e = beginTemporaryTouchpadLease(true)
+		if e != nil {
+			windows.CloseHandle(g.ready)
+			return e
+		}
+		// Guard owns the journal and always revokes the dock's ability to
+		// dispatch before recovery, including a failure before Explorer stop.
+		defer func() {
+			_ = windows.ResetEvent(gestureReady)
+			_ = windows.SetEvent(recoverStop)
+			if _, e := touchLease.restore(); e != nil {
+				if result == nil {
+					result = e
+				} else {
+					result = fmt.Errorf("%v; gesture recovery pending: %w", result, e)
+				}
+			}
+		}()
+		if eventIsSet(g.parent) || eventIsSet(g.stop) || !touchLease.healthy() {
+			windows.CloseHandle(g.ready)
+			return errors.New("Gesture session failed readiness verification")
+		}
+		if e = windows.SetEvent(gestureReady); e != nil {
+			windows.CloseHandle(g.ready)
+			return e
+		}
+	}
 	originalArrange, metricsOK := readMinimizedArrange()
 	if pDPIAwareness.Find() == nil {
 		pDPIAwareness.Call(^uintptr(3))
@@ -314,6 +363,10 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	reason := ""
 	for {
 		status, e := windows.WaitForMultipleObjects([]windows.Handle{g.parent, g.stop, beatHandle}, false, 750)
+		if touchLease != nil && !touchLease.healthy() {
+			reason = "Temporary gesture settings changed; returning to Windows"
+			break
+		}
 		if e != nil {
 			reason = fmt.Sprintf("Watchdog wait failed: %v", e)
 			break
@@ -347,6 +400,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	}
 
 	_ = windows.SetEvent(recoverStop)
+	if touchLease != nil {
+		_ = windows.ResetEvent(gestureReady)
+	}
 	// If stop raced with the supervisor arming, don't exit just because the
 	// old shell still exists. Wait until the one possible termination resolves,
 	// the exact old process exits, or the supervisor has exited. While the old
@@ -363,6 +419,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	if workApplied {
 		workLease.restore()
 	}
+	if touchLease != nil {
+		_ = touchLease.restoreRegistry()
+	} // durable journal remains until the cache is verified after Explorer returns
 	if e := restoreStockExplorer(); e != nil {
 		return fmt.Errorf("%s; restore failed: %w", reason, e)
 	}
@@ -396,12 +455,17 @@ func (h *host) brutalPreflight() error {
 		h.brutalCleanup()
 		return e
 	}
+	if e = h.startDockTouchpad(); e != nil {
+		h.brutalCleanup()
+		return e
+	}
 	return nil
 }
 func (h *host) brutalCleanup() {
 	if !h.state.OverlayBrutal || !h.state.IndependentDock() {
 		return
 	}
+	h.stopDockTouchpad()
 	if h.brutalHook != nil {
 		h.brutalHook.close()
 		h.brutalHook = nil

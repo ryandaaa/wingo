@@ -129,3 +129,17 @@ func TestTouchpadLeaseKeepsJournalUntilCacheVerified(t *testing.T) {
 		t.Fatal("repeated recovery failed or lost external settings", f, o, e)
 	}
 }
+
+func TestTouchpadRegistryPhaseKeepsJournal(t *testing.T) {
+	old := TouchpadThreeSettings{{true, 1}, {}, {true, 2}, {true, 1}, {true, 3}}
+	f := &fakeTouchpadStore{v: old}
+	if e := BeginTouchpadThreeLease(f, old); e != nil {
+		t.Fatal(e)
+	}
+	if o, e := RestoreTouchpadThreeRegistry(f); e != nil || !o.HadBackup || f.v != old || !f.present {
+		t.Fatal(f, o, e)
+	}
+	if o, e := RestoreTouchpadThreeLease(f, func() error { return nil }); e != nil || !o.HadBackup || f.present {
+		t.Fatal("second phase", f, o, e)
+	}
+}
