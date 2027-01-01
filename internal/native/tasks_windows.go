@@ -62,16 +62,21 @@ func taskImagePath(ph windows.Handle) string {
 	}
 	return windows.UTF16ToString(path[:n])
 }
-func verifiedTaskRole(ph windows.Handle, p model.Process, own string, observations []taskWindowObservation) string {
+func verifiedTaskImage(ph windows.Handle, p model.Process, own string) bool {
 	if own == "" || p.Created == 0 || !strings.EqualFold(filepath.Base(own), p.Name) {
-		return ""
+		return false
 	}
 	pid, e := windows.GetProcessId(ph)
 	var create, exit, k, u windows.Filetime
-	if e != nil || pid != p.PID || windows.GetProcessTimes(ph, &create, &exit, &k, &u) != nil || ticks(create) != p.Created || !strings.EqualFold(taskImagePath(ph), own) {
+	return e == nil && pid == p.PID && windows.GetProcessTimes(ph, &create, &exit, &k, &u) == nil && ticks(create) == p.Created && strings.EqualFold(taskImagePath(ph), own)
+}
+func verifiedTaskRole(ph windows.Handle, p model.Process, own string, observations []taskWindowObservation) string {
+	if !verifiedTaskImage(ph, p, own) {
 		return ""
 	}
-
+	return taskRoleFromWindows(p, observations)
+}
+func taskRoleFromWindows(p model.Process, observations []taskWindowObservation) string {
 	role := ""
 	for _, o := range observations {
 		var pid uint32
@@ -105,12 +110,16 @@ type memoryStatus struct {
 }
 
 func ticks(f windows.Filetime) uint64 { return uint64(f.HighDateTime)<<32 | uint64(f.LowDateTime) }
-func processSnapshot() model.ProcessSnapshot {
-	out := model.ProcessSnapshot{Time: time.Now()}
+func observeTaskWindows() map[uint32][]taskWindowObservation {
 	windowsByPID := map[uint32][]taskWindowObservation{}
 	ctx := taskWindowsContexts.add(&windowsByPID)
+	defer taskWindowsContexts.remove(ctx)
 	pEnumWindows.Call(taskEnumCallback, ctx)
-	taskWindowsContexts.remove(ctx)
+	return windowsByPID
+}
+func processSnapshot() model.ProcessSnapshot {
+	out := model.ProcessSnapshot{Time: time.Now()}
+	windowsByPID := observeTaskWindows()
 	own := taskImagePath(windows.CurrentProcess())
 	var idle, kernel, user windows.Filetime
 	if r, _, _ := pGetSystemTimes.Call(uintptr(unsafe.Pointer(&idle)), uintptr(unsafe.Pointer(&kernel)), uintptr(unsafe.Pointer(&user))); r != 0 {
@@ -141,7 +150,11 @@ func processSnapshot() model.ProcessSnapshot {
 				p.Created = ticks(create)
 				p.CPUTicks = ticks(k) + ticks(u)
 			}
-			p.InternalRole = verifiedTaskRole(h, p, own, windowsByPID[p.PID])
+			p.Self = p.PID == windows.GetCurrentProcessId()
+			p.WinGoOwned = verifiedTaskImage(h, p, own)
+			if p.WinGoOwned {
+				p.InternalRole = taskRoleFromWindows(p, windowsByPID[p.PID])
+			}
 			// Only private resident bytes belong in the Memory column. Never
 			// substitute total working set or private commit on older systems.
 			mem := winmem.ReadProcess(h)
@@ -317,16 +330,16 @@ func (h *host) taskAction(a string) bool {
 	case "task:end":
 		for _, p := range s.Tasks.Processes {
 			if p.PID == s.TaskSelected && p.Created == s.TaskSelectedCreated {
-				if !p.App || p.Created == 0 || p.PID == uint32(os.Getpid()) || strings.EqualFold(p.Name, "explorer.exe") {
+				if !p.CanEndTask() || p.PID == uint32(os.Getpid()) {
 					s.Status = "Only a verified user application can be ended"
 					return true
 				}
 				title, _ := windows.UTF16PtrFromString("End task")
-				prompt, _ := windows.UTF16PtrFromString("End " + p.Name + "? Unsaved changes may be lost.")
+				prompt, _ := windows.UTF16PtrFromString("End " + p.PresentationName() + "? Unsaved changes may be lost.")
 				if v, _, _ := pNoteMessage.Call(h.hwnd, uintptr(unsafe.Pointer(prompt)), uintptr(unsafe.Pointer(title)), 0x34|0x100); v != 6 {
 					return true
 				}
-				ph, e := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE, false, p.PID)
+				ph, e := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, p.PID)
 				if e != nil {
 					s.Status = e.Error()
 					return true
@@ -354,15 +367,42 @@ func (h *host) taskAction(a string) bool {
 				defer token.Close()
 				owner, e1 := token.GetTokenUser()
 				self, e2 := windows.GetCurrentProcessToken().GetTokenUser()
-				if e1 != nil || e2 != nil || !owner.User.Sid.Equals(self.User.Sid) {
+				if e1 != nil || e2 != nil || owner.User.Sid == nil || self.User.Sid == nil || !owner.User.Sid.Equals(self.User.Sid) {
 					s.Status = "Process belongs to another user"
 					return true
+				}
+				var session, ownSession uint32
+				if windows.ProcessIdToSessionId(p.PID, &session) != nil || windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &ownSession) != nil || session != ownSession {
+					s.Status = "Process belongs to another session"
+					return true
+				}
+				path, own := taskImagePath(ph), taskImagePath(windows.CurrentProcess())
+				if path == "" || own == "" || !strings.EqualFold(filepath.Base(path), p.Name) {
+					s.Status = "Unable to verify process executable"
+					return true
+				}
+				if strings.EqualFold(filepath.Base(path), filepath.Base(own)) && !strings.EqualFold(path, own) {
+					s.Status = "Another copy of WinGo is protected"
+					return true
+				}
+				if strings.EqualFold(path, own) {
+					liveRole := taskRoleFromWindows(p, observeTaskWindows()[p.PID])
+					if liveRole == "" || liveRole != p.InternalRole {
+						s.Status = "WinGo shell or recovery process is protected"
+						return true
+					}
 				}
 				if e = windows.TerminateProcess(ph, 1); e != nil {
 					s.Status = e.Error()
 				} else {
-					s.Status = "Ended " + p.Name
+					status, waitErr := windows.WaitForSingleObject(ph, 0)
+					if waitErr == nil && status == windows.WAIT_OBJECT_0 {
+						s.Status = "Ended " + p.PresentationName()
+					} else {
+						s.Status = "End requested; waiting for process exit"
+					}
 					s.TaskSelected = 0
+					s.TaskSelectedCreated = 0
 					h.requestTasks()
 				}
 				return true

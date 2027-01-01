@@ -10,7 +10,7 @@ import (
 
 type Process struct {
 	Name, InternalRole                              string
-	App                                             bool
+	App, Self, WinGoOwned                           bool
 	IOBytes                                         uint64
 	IO, Network, GPU                                float64
 	IOKnown, IOCounterKnown, NetworkKnown, GPUKnown bool
@@ -86,6 +86,11 @@ func CompareProcesses(old, next ProcessSnapshot) ProcessSnapshot {
 
 // Only a verified WinGo window can supply this role. The executable
 // name is always retained for search, process actions and interpretation.
+// Do not present termination for the current Task Manager or for verified
+// WinGo supervisor/shell windows without a distinct first-party app role.
+func (p Process) CanEndTask() bool {
+	return p.PID != 0 && p.Created != 0 && p.App && !p.Self && !strings.EqualFold(p.Name, "explorer.exe") && (!p.WinGoOwned || InternalAppTitle(p.InternalRole) != p.InternalRole)
+}
 func (p Process) PresentationName() string {
 	if p.InternalRole != "" {
 		if title := InternalAppTitle(p.InternalRole); title != p.InternalRole {

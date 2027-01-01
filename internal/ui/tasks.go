@@ -479,7 +479,7 @@ func (c *canvas) taskProcesses(r model.Rect, colors []string) {
 			c.opticalText(fmt.Sprintf("PID %d", p.PID), x+23, y+25, 13, 500, c.p.Ink)
 			c.opticalText(fmt.Sprintf("%d threads", p.Threads), x+145, y+25, 13, 500, c.p.Ink)
 			c.opticalText("Process identity verified on refresh", x+23, y+49, 12, 400, c.p.Sub)
-			if p.App && p.Created > 0 && !strings.EqualFold(p.Name, "explorer.exe") {
+			if p.CanEndTask() {
 				c.button(model.Rect{X: x + w - 150, Y: y + 16, W: 135, H: 36}, "task:end", "End task", "x", c.p.Chrome)
 			}
 			y += 77
@@ -759,7 +759,7 @@ func (c *canvas) taskDetail(r model.Rect, colors []string) {
 		c.hit(model.Rect{X: x, Y: y, W: w, H: 38}, "task:metric:"+n, n)
 		y += 39
 	}
-	if p.App && p.Created > 0 && !strings.EqualFold(p.Name, "explorer.exe") {
+	if p.CanEndTask() {
 		c.bloomAction(model.Rect{X: x, Y: y + 22, W: w, H: 40}, "task:end", "End task", "x", c.p.Soft, map[bool]string{true: "#e49b92", false: "#a3342f"}[s.Dark])
 	}
 	if s.Status != "" {

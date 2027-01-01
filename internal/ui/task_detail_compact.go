@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"github.com/ryandaaa/wingo/internal/model"
-	"strings"
 )
 
 // Memory graph is private resident as a fraction of total RAM; the
@@ -73,7 +72,7 @@ func (c *canvas) compactTaskDetail(r model.Rect, p model.Process, colors []strin
 		identityRow(y + 47)
 	}
 	end := r.Bottom() - 14
-	action := p.App && p.Created > 0 && !strings.EqualFold(p.Name, "explorer.exe")
+	action := p.CanEndTask()
 	if action && r.H >= 140 {
 		aw := min(w, 180.)
 		c.bloomAction(model.Rect{X: x + w - aw, Y: end - 38, W: aw, H: 38}, "task:end", "End task", "x", c.p.Soft, map[bool]string{true: "#e49b92", false: "#a3342f"}[s.Dark])
@@ -188,7 +187,7 @@ func (c *canvas) wideCompactTaskDetail(r model.Rect, p model.Process, colors []s
 	c.opticalText(fmt.Sprintf("%d threads", p.Threads), x+min(145., w*.25), y+47, 13, 400, c.p.Sub)
 	top := y + 72
 	bottom := r.Bottom() - 18
-	if p.App && p.Created > 0 && !strings.EqualFold(p.Name, "explorer.exe") {
+	if p.CanEndTask() {
 		aw := min(170., w*.35)
 		c.bloomAction(model.Rect{X: x + w - aw, Y: bottom - 38, W: aw, H: 38}, "task:end", "End task", "x", c.p.Soft, map[bool]string{true: "#e49b92", false: "#a3342f"}[s.Dark])
 		bottom -= 50

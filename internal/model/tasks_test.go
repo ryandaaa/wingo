@@ -82,3 +82,36 @@ func TestTaskMenuBindsExactProcessLifetime(t *testing.T) {
 		t.Fatal("unverified process menu opened")
 	}
 }
+
+func TestTaskCanEndOnlyVerifiedApplicationRole(t *testing.T) {
+	p := Process{PID: 42, Created: 10, App: true, Name: "editor.exe"}
+	if !p.CanEndTask() {
+		t.Fatal("ordinary app refused")
+	}
+	p.Self = true
+	if p.CanEndTask() {
+		t.Fatal("self termination exposed")
+	}
+	p.Self = false
+	p.WinGoOwned = true
+	if p.CanEndTask() {
+		t.Fatal("shell or guardian termination exposed")
+	}
+	p.InternalRole = "Unknown"
+	if p.CanEndTask() {
+		t.Fatal("unknown role exposed")
+	}
+	p.InternalRole = "Notes"
+	if !p.CanEndTask() {
+		t.Fatal("verified first-party app refused")
+	}
+	p.Name = "explorer.exe"
+	if p.CanEndTask() {
+		t.Fatal("Explorer termination exposed")
+	}
+	p.Name = "editor.exe"
+	p.Created = 0
+	if p.CanEndTask() {
+		t.Fatal("unverified process termination exposed")
+	}
+}
