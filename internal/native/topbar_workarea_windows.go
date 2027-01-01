@@ -105,7 +105,11 @@ func (l topBarWorkLease) apply(alwaysVisible bool) bool {
 	if ok != 0 {
 		pPostMessage.Call(0xffff, 0x001a, 0x2f, 0)
 	}
-	return ok != 0
+	if ok == 0 {
+		return false
+	}
+	actual, e := monitorByDevice(l.Device)
+	return e == nil && actual.Info.Monitor == l.Monitor && actual.Info.Work == target
 }
 func (l topBarWorkLease) restore() {
 	if !l.Valid {

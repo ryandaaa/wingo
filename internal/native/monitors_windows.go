@@ -4,6 +4,8 @@ package native
 
 import (
 	"fmt"
+
+	"github.com/ryandaaa/wingo/internal/model"
 	"golang.org/x/sys/windows"
 	"sort"
 	"strings"
@@ -100,4 +102,30 @@ func (h *host) dockArea() (monitorInfo, error) {
 		}
 	}
 	return monitorInfo{}, fmt.Errorf("selected monitor is no longer connected; reopen WinGo dock")
+}
+
+// Never stop the single stock Explorer shell while active displays would
+// be left uncovered. Cross-check the monitor count independently.
+func brutalDisplaySnapshot(expected string) (monitorChoice, bool) {
+	count, _, _ := pSysMetric.Call(80) // SM_CMONITORS
+	if count != 1 {
+		return monitorChoice{}, false
+	}
+	monitors := listMonitors()
+	displays := make([]model.OverlayDisplay, 0, len(monitors))
+	for _, m := range monitors {
+		displays = append(displays, model.OverlayDisplay{Device: m.Device, Primary: m.Info.Flags&1 != 0})
+	}
+	if !model.SingleBrutalDisplay(displays, int(count), expected) {
+		return monitorChoice{}, false
+	}
+	m := monitors[0]
+	again, _, _ := pSysMetric.Call(80)
+	b := m.Info.Monitor
+	return m, again == 1 && m.Handle != 0 && b.R > b.L && b.B > b.T
+}
+
+func sameBrutalDisplay(initial monitorChoice) bool {
+	m, ok := brutalDisplaySnapshot(initial.Device)
+	return ok && m.Info.Monitor == initial.Info.Monitor
 }

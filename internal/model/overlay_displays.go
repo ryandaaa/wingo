@@ -54,3 +54,17 @@ func PlanOverlayDisplays(displays []OverlayDisplay, index int, all bool) ([]Over
 	}
 	return out, nil
 }
+
+// A one-monitor temporary shell must cover the whole interactive desktop.
+// The independent system metric detects a missing enumeration entry and
+// rejects hot-plugged displays that the shell cannot yet supervise.
+func SingleBrutalDisplay(displays []OverlayDisplay, activeCount int, expected string) bool {
+	if activeCount != 1 || len(displays) != 1 {
+		return false
+	}
+	d := displays[0]
+	if !d.Primary || d.Device == "" || len(d.Device) > 32 || strings.ContainsRune(d.Device, 0) {
+		return false
+	}
+	return expected == "" || strings.EqualFold(expected, d.Device)
+}

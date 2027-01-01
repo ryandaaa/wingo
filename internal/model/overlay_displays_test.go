@@ -40,3 +40,27 @@ func TestOverlaySecondaryKeepsRecoveryWithoutDuplicateShortcutOwner(t *testing.T
 		}
 	}
 }
+
+func TestSingleBrutalDisplayRejectsUncoveredOrChangedTopology(t *testing.T) {
+	good := []OverlayDisplay{{"DISPLAY1", true}}
+	if !SingleBrutalDisplay(good, 1, "display1") || !SingleBrutalDisplay(good, 1, "") {
+		t.Fatal("single primary refused")
+	}
+	for _, c := range []struct {
+		displays []OverlayDisplay
+		count    int
+		expected string
+	}{
+		{good, 2, "DISPLAY1"},
+		{good, 0, "DISPLAY1"},
+		{good, 1, "DISPLAY2"},
+		{[]OverlayDisplay{{"DISPLAY1", true}, {"DISPLAY2", false}}, 2, "DISPLAY1"},
+		{[]OverlayDisplay{{"DISPLAY1", false}}, 1, "DISPLAY1"},
+		{[]OverlayDisplay{{"", true}}, 1, ""},
+		{nil, 1, "DISPLAY1"},
+	} {
+		if SingleBrutalDisplay(c.displays, c.count, c.expected) {
+			t.Fatalf("unsafe topology accepted: %+v", c)
+		}
+	}
+}

@@ -112,7 +112,13 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	if err != nil {
 		return err
 	}
+	var brutalDisplay monitorChoice
 	if brutal {
+		var ok bool
+		brutalDisplay, ok = brutalDisplaySnapshot("")
+		if !ok || index != 0 {
+			return errors.New("Temporary shell requires exactly one active primary display; use normal Overlay for multiple displays")
+		}
 		if e := verifyNoPendingBrutalRecovery(); e != nil {
 			return e
 		}
@@ -138,6 +144,9 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 	displays := make([]model.OverlayDisplay, 0, len(monitors))
 	for _, m := range monitors {
 		displays = append(displays, model.OverlayDisplay{Device: m.Device, Primary: m.Info.Flags&1 != 0})
+	}
+	if brutal && (!model.SingleBrutalDisplay(displays, len(displays), brutalDisplay.Device) || monitors[0].Info.Monitor != brutalDisplay.Info.Monitor || !sameBrutalDisplay(brutalDisplay)) {
+		return errors.New("Display configuration changed; Windows Explorer was not stopped")
 	}
 	targets, err := model.PlanOverlayDisplays(displays, index, all)
 	if err != nil {
@@ -494,6 +503,9 @@ func runOverlayMode(index int, dark, brutal, all, registryGuarded, gestureOpt bo
 		if eventIsSet(stopEvent) {
 			return errors.New("Temporary shell canceled")
 		}
+	}
+	if !sameBrutalDisplay(brutalDisplay) {
+		return errors.New("Display configuration changed; Windows Explorer was not stopped")
 	}
 	// This is the only stock process termination path, after explicit consent
 	// and readiness. Never repeat it even if Windows restarts Explorer.

@@ -4,7 +4,7 @@ WinGo is an independent native Go implementation, informed by the behavior of Wi
 
 | Area | Implemented or in progress | Validation boundary |
 | --- | --- | --- |
-| Desktop shell | Thin bar, app launcher, search, app groups, recovery, theme | Earlier builds tested on Windows; latest changes need retest |
+| Desktop shell | Thin bar, app launcher, search, app groups, recovery, theme | Earlier builds tested on Windows; latest changes need retest; multi-display Brutal unavailable |
 | Windows management | MRU Alt+Tab, Dwindle, snap, workspace overview, verified adjacent workspace switches, own-app window memory | Native focus and virtual desktop creation/switching need validation |
 | System controls | Brightness, sound, media, Wi-Fi, Bluetooth, calendar, notifications where supported | Per-device capabilities and permission limitations |
 | Applications | Shortcuts and AppsFolder/UWP activation, bounded icon cache, explicit-app Recent/Frequent destinations | Packaged activation, shell document lists and icons unverified on physical Windows; exact pinned membership unavailable |

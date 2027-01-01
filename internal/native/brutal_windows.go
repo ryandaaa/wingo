@@ -238,6 +238,13 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 			return errors.New("Invalid or duplicate gesture recovery event")
 		}
 	}
+	if pDPIAwareness.Find() == nil {
+		pDPIAwareness.Call(^uintptr(3))
+	}
+	initialDisplay, displayOK := brutalDisplaySnapshot(monitorDevice)
+	if !displayOK {
+		return errors.New("Temporary shell requires exactly one active primary display")
+	}
 	p, id, e := requireStockExplorer()
 	if e != nil || p != shellPID || id.Started != shellStarted {
 		return errors.New("The original Explorer shell changed")
@@ -331,14 +338,15 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 		}
 	}
 	originalArrange, metricsOK := readMinimizedArrange()
-	if pDPIAwareness.Find() == nil {
-		pDPIAwareness.Call(^uintptr(3))
-	}
 	workLease := newTopBarWorkLease(monitorDevice)
 	workApplied := false
 	workMode := false
 	lastWorkAttempt := time.Time{}
 	alwaysVisible := true
+	if !sameBrutalDisplay(initialDisplay) {
+		windows.CloseHandle(g.ready)
+		return errors.New("Display configuration changed before temporary shell activation")
+	}
 	if e = g.markReady(); e != nil {
 		return e
 	}
@@ -361,8 +369,16 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	var watch model.TemporaryShellWatch
 	watch.Observe(time.Now(), true, false, false, false, false)
 	reason := ""
+	lastDisplayCheck := time.Time{}
 	for {
 		status, e := windows.WaitForMultipleObjects([]windows.Handle{g.parent, g.stop, beatHandle}, false, 750)
+		if time.Since(lastDisplayCheck) >= 750*time.Millisecond {
+			lastDisplayCheck = time.Now()
+			if !sameBrutalDisplay(initialDisplay) {
+				reason = "Display configuration changed; returning to Windows"
+				break
+			}
+		}
 		if touchLease != nil && !touchLease.healthy() {
 			reason = "Temporary gesture settings changed; returning to Windows"
 			break
@@ -416,9 +432,9 @@ func RunBrutalWatch(parent uint32, started uint64, ready, stop, arm, beat, trans
 	if metricsOK {
 		setMinimizedHidden(originalArrange&model.MinimizedHideFlag != 0)
 	}
-	if workApplied {
-		workLease.restore()
-	}
+	// An SPI write can succeed before the readback changes, so restoration
+	// must inspect the actual owned bounds even if apply never reported success.
+	workLease.restore()
 	if touchLease != nil {
 		_ = touchLease.restoreRegistry()
 	} // durable journal remains until the cache is verified after Explorer returns
