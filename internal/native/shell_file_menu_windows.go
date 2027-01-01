@@ -56,6 +56,9 @@ func verifiedShellFile(e model.Entry) error {
 	return nil
 }
 func (h *host) shellFileAction(a string) bool {
+	if a == "folder-command:selected" || a == "folder-command:current" {
+		return h.folderCommandAction(a == "folder-command:current")
+	}
 	if a != "shell-file:open-with" && a != "shell-file:properties" {
 		return false
 	}

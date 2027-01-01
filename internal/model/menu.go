@@ -198,6 +198,9 @@ func (s *State) Context(action string, x, y float64) {
 		if pin, ok := s.FolderPinMenuItem(p); ok {
 			items = append(items, pin)
 		}
+		if _, ok := s.CommandFolder(false); ok {
+			items = append(items, MenuItem{"Open Command Prompt here", "terminal", "folder-command:selected"})
+		}
 		items = append(items, MenuItem{"Copy path", "copy", "copy-path"})
 		if s.FileChecksumActive {
 			items = append(items, MenuItem{"Cancel checksum", "x", "file:checksum-cancel"})
@@ -269,6 +272,9 @@ func (s *State) Context(action string, x, y float64) {
 			items = []MenuItem{{"Refresh", "refresh-cw", "refresh"}}
 		} else if s.Explorer.LiveEdit && s.Explorer.LiveUndoAvailable && s.Explorer.CanEdit() {
 			items = append(items, MenuItem{"Undo last move or rename…", "arrow-left", "fileop:undo"})
+		}
+		if _, ok := s.CommandFolder(true); ok {
+			items = append(items, MenuItem{"Open Command Prompt here", "terminal", "folder-command:current"})
 		}
 		if pin, ok := s.FolderPinMenuItem(s.Explorer.Tab().Current.Path); ok {
 			items = append(items, pin)
