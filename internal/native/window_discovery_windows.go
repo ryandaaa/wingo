@@ -10,9 +10,12 @@ import (
 )
 
 type windowDiscoveryResult struct {
-	Windows     []windowApp
-	Refs        []model.WindowRef
-	Identifiers map[uintptr]identityCacheEntry
+	Windows       []windowApp
+	Refs          []model.WindowRef
+	Identifiers   map[uintptr]identityCacheEntry
+	GlobalWindows []windowApp
+	GlobalRefs    []model.WindowRef
+	GlobalScope   bool
 }
 type windowDiscovery struct {
 	Gate    model.DiscoveryGate
@@ -45,6 +48,7 @@ func (h *host) requestWindowDiscovery() {
 	if h.state.OverlayMulti {
 		localDevice = h.dockMonitor.Device
 	}
+	globalScope := h.state.OverlayMulti && h.state.OverlayPrimary && h.state.IndependentDock()
 	prior := make(map[uintptr]identityCacheEntry, len(h.windowIDs))
 	for k, v := range h.windowIDs {
 		prior[k] = v
@@ -58,17 +62,23 @@ func (h *host) requestWindowDiscovery() {
 			defer pCoUninitialize.Call()
 		}
 		windows := windowList(hwnd)
-		if localDevice != "" {
-			local := windows[:0]
-			for _, w := range windows {
-				if strings.EqualFold(windowMonitorDevice(w.Handle), localDevice) {
-					local = append(local, w)
+		if globalScope {
+			refs, ids := groupRefs(windows, prior, comReady)
+			local, localRefs := localDisplayWindows(windows, refs, localDevice, windowMonitorDevice)
+			ch <- windowDiscoveryResult{Windows: local, Refs: localRefs, Identifiers: ids, GlobalWindows: windows, GlobalRefs: refs, GlobalScope: true}
+		} else {
+			if localDevice != "" {
+				local := windows[:0]
+				for _, w := range windows {
+					if strings.EqualFold(windowMonitorDevice(w.Handle), localDevice) {
+						local = append(local, w)
+					}
 				}
+				windows = local
 			}
-			windows = local
+			refs, ids := groupRefs(windows, prior, comReady)
+			ch <- windowDiscoveryResult{Windows: windows, Refs: refs, Identifiers: ids}
 		}
-		refs, ids := groupRefs(windows, prior, comReady)
-		ch <- windowDiscoveryResult{Windows: windows, Refs: refs, Identifiers: ids}
 		pPostMessage.Call(hwnd, 0x8036, 0, 0)
 	}()
 }
@@ -80,6 +90,9 @@ func (h *host) finishWindowDiscovery() {
 		h.windows = result.Windows
 		h.windowRefs = result.Refs
 		h.windowIDs = result.Identifiers
+		h.globalDiscovery = result.GlobalScope
+		h.globalWindows = result.GlobalWindows
+		h.globalWindowRefs = result.GlobalRefs
 		h.switcherHistory.Reconcile(h.switcherCards())
 		if fg, _, _ := pForeground.Call(); fg != 0 {
 			h.rememberSwitcherForeground(fg, false)
@@ -103,4 +116,34 @@ func (h *host) scheduleWindowRefresh(ms uintptr) {
 	if id, _, _ := pSetTimer.Call(h.hwnd, 2, max(10, ms), 0); id != 0 {
 		h.windowRefreshTimer = true
 	}
+}
+
+// Preserve the immutable global discovery list while separating local tiling
+// and top-bar app groups. An unknown monitor or mismatched HWND is never
+// admitted to the local control list.
+func localDisplayWindows(windows []windowApp, refs []model.WindowRef, device string, where func(uintptr) string) ([]windowApp, []model.WindowRef) {
+	var local []windowApp
+	var localRefs []model.WindowRef
+	if device == "" || len(windows) != len(refs) {
+		return nil, nil
+	}
+	for i, w := range windows {
+		if refs[i].ID == uint64(w.Handle) && w.Handle != 0 && strings.EqualFold(where(w.Handle), device) {
+			local = append(local, w)
+			localRefs = append(localRefs, refs[i])
+		}
+	}
+	return local, localRefs
+}
+func (h *host) switcherWindowRefs() []model.WindowRef {
+	if h.globalDiscovery {
+		return h.globalWindowRefs
+	}
+	return h.windowRefs
+}
+func (h *host) actionWindows() []windowApp {
+	if h.globalDiscovery {
+		return h.globalWindows
+	}
+	return h.windows
 }

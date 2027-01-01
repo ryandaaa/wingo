@@ -9,8 +9,9 @@ import (
 )
 
 func (h *host) switcherCards() []model.SwitcherCard {
-	cards := make([]model.SwitcherCard, 0, min(len(h.windowRefs), 1024))
-	for _, w := range h.windowRefs {
+	refs := h.switcherWindowRefs()
+	cards := make([]model.SwitcherCard, 0, min(len(refs), 1024))
+	for _, w := range refs {
 		if len(cards) >= 1024 {
 			break
 		}

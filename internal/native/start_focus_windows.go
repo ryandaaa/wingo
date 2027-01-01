@@ -72,7 +72,7 @@ func (h *host) restoreStartPriorFocus() {
 	if fg != h.hwnd || prior == 0 || prior == h.hwnd {
 		return
 	}
-	for _, w := range h.windows {
+	for _, w := range h.actionWindows() {
 		if w.Handle == prior && w.Identity.Equal(readWindowIdentity(prior, nil)) && tileSameUser(w.Identity.PID) {
 			if iconic, _, _ := pIsIconic.Call(prior); iconic == 0 {
 				pSetForeground.Call(prior)

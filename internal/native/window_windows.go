@@ -226,6 +226,9 @@ type host struct {
 	shortcuts                                            []model.ShortcutIdentity
 	windowIDs                                            map[uintptr]identityCacheEntry
 	windowRefs                                           []model.WindowRef
+	globalWindowRefs                                     []model.WindowRef
+	globalWindows                                        []windowApp
+	globalDiscovery                                      bool
 	windowDiscovery                                      windowDiscovery
 	windowRefreshTimer                                   bool
 	iconLoader                                           appIconLoader

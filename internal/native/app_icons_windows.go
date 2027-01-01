@@ -33,6 +33,40 @@ func (h *host) reconcileDockIcons() {
 		}
 	}
 	order := h.state.AppIconOrder(actions)
+	// Exact window sources for switcher previews stay separate from the
+	// launch catalogue and from local monitor groups. Keep only visible
+	// cards at the head of the bounded icon load order.
+	apps := h.state.Apps
+	useExact := h.state.Panel == "Window switcher"
+	if !useExact {
+		for name := range h.iconLoader.Sources {
+			if strings.HasPrefix(name, "switcher-icon:") {
+				useExact = true
+				break
+			}
+		}
+	}
+	if useExact {
+		apps = append([]model.App(nil), apps...)
+		visible := map[string]bool{}
+		if h.state.Panel == "Window switcher" {
+			for _, hit := range h.frame.Hits {
+				if id, ok := strings.CutPrefix(hit.Action, "live-window:"); ok {
+					visible[id] = true
+				}
+			}
+		}
+		var priority []string
+		for _, w := range h.switcherWindowRefs() {
+			if a, ok := model.SwitcherIconApp(w); ok {
+				apps = append(apps, a)
+				if visible[w.ActionID()] {
+					priority = append(priority, a.Name)
+				}
+			}
+		}
+		order = append(priority, order...)
+	}
 	// Keep bounded cached entries behind the current visible priorities
 	// so scrolling back through Start will not flash generic icons.
 	var recent []string
@@ -41,7 +75,7 @@ func (h *host) reconcileDockIcons() {
 	}
 	sort.Strings(recent)
 	order = append(order, recent...)
-	h.reconcileIcons(order, h.state.Apps)
+	h.reconcileIcons(order, apps)
 }
 func (h *host) reconcileDesktopIcons() {
 	if !h.state.IndependentDesktop() {

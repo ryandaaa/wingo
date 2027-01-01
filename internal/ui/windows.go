@@ -1,6 +1,9 @@
 package ui
 
-import "github.com/ryandaaa/wingo/internal/model"
+import (
+	"github.com/ryandaaa/wingo/internal/model"
+	"strings"
+)
 
 // Real group titles come from Win32 EnumWindows. No fabricated previews.
 func (c *canvas) windowGroup() {
@@ -119,6 +122,19 @@ func (c *canvas) windowGroupCards(group []model.WindowRef) {
 	}
 }
 
+func (c *canvas) switcherNativeIcon(w model.WindowRef, x, y, size float64) bool {
+	if icon, ok := model.SwitcherIconApp(w); ok {
+		if c.nativeIcon(icon.Name, x, y, size) {
+			return true
+		}
+		installed := c.s.App(w.Name)
+		if (icon.Path != "" && strings.EqualFold(installed.Path, icon.Path)) || (icon.AUMID != "" && strings.EqualFold(installed.AUMID, icon.AUMID)) {
+			return c.nativeIcon(w.Name, x, y, size)
+		}
+		return false
+	}
+	return c.nativeIcon(w.Name, x, y, size)
+}
 func (c *canvas) windowSwitcher() {
 	group := c.s.SwitcherWindows
 	if len(group) == 0 {
@@ -145,7 +161,7 @@ func (c *canvas) windowSwitcher() {
 		if im := c.s.GroupPreviewFixtures[w.ActionID()]; im != nil {
 			c.drawThumbnail(im, preview)
 		} else {
-			if !c.nativeIcon(w.Name, preview.X+preview.W/2-17, preview.Y+preview.H/2-24, 34) {
+			if !c.switcherNativeIcon(w, preview.X+preview.W/2-17, preview.Y+preview.H/2-24, 34) {
 				c.icon("monitor", preview.X+preview.W/2-14, preview.Y+preview.H/2-24, 28, c.p.Sub)
 			}
 			label := "Live preview"
@@ -155,7 +171,7 @@ func (c *canvas) windowSwitcher() {
 			c.opticalCentered(c.ellipsis(label, preview.W-12, 12, 500), preview.X+preview.W/2, preview.Y+preview.H/2+20, 12, 500, c.p.Sub)
 		}
 		c.hit(preview, "live-window:"+w.ActionID(), w.PresentationTitle())
-		if !c.nativeIcon(w.Name, q.X+13, q.Bottom()-37, 24) {
+		if !c.switcherNativeIcon(w, q.X+13, q.Bottom()-37, 24) {
 			c.icon("monitor", q.X+13, q.Bottom()-37, 24, c.p.Ink)
 		}
 		c.opticalText(c.ellipsis(w.PresentationTitle(), q.W-57, 14, 620), q.X+46, q.Bottom()-25, 14, 620, c.p.Ink)

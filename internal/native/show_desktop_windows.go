@@ -35,7 +35,7 @@ func (h *host) showDesktopAction() {
 		if len(h.showDesktopSaved) >= 256 {
 			break
 		}
-		if h.state.OverlayMulti && !strings.EqualFold(windowMonitorDevice(w.Handle), h.dockMonitor.Device) {
+		if h.state.OverlayMulti && !(h.state.OverlayBrutal && h.state.OverlayPrimary) && !strings.EqualFold(windowMonitorDevice(w.Handle), h.dockMonitor.Device) {
 			continue
 		}
 		if !model.ShowDesktopEligible(w.Identity, w.Title, w.Minimized, w.CanMinimize) || !tileSameUser(w.Identity.PID) {
@@ -54,7 +54,7 @@ func (h *host) showDesktopAction() {
 	h.state.DesktopShown = len(h.showDesktopSaved) > 0
 	h.showDesktopAt = time.Now()
 	h.state.Status = fmt.Sprintf("Show desktop: %d application windows requested", len(h.showDesktopSaved))
-	if h.state.OverlayMulti {
+	if h.state.OverlayMulti && !(h.state.OverlayBrutal && h.state.OverlayPrimary) {
 		h.state.Status = fmt.Sprintf("This display: %d windows minimized", len(h.showDesktopSaved))
 	}
 	h.state.Panel = ""

@@ -172,7 +172,7 @@ func (h *host) renderDock() {
 	}
 	h.frame = h.engine.RenderReusable(h.state, w, ht, float64(dpi)/96, h.frame.Image, h.motionTick)
 	h.dirty = false
-	if h.state.Panel == "Start" || h.state.Panel == "Search" || h.state.Panel == "All apps" || h.state.Panel == "Overflow" {
+	if h.state.Panel == "Start" || h.state.Panel == "Search" || h.state.Panel == "All apps" || h.state.Panel == "Overflow" || h.state.Panel == "Window switcher" {
 		h.reconcileDockIcons()
 	}
 	h.dispatchListings()

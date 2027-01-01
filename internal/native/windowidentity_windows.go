@@ -120,7 +120,7 @@ func (h *host) validatedWindow(raw string) (windowApp, bool) {
 	if !ok || uintptr(id) == h.hwnd {
 		return windowApp{}, false
 	}
-	for _, w := range h.windows {
+	for _, w := range h.actionWindows() {
 		if uint64(w.Handle) != id || w.Token != token {
 			continue
 		}
@@ -234,7 +234,7 @@ func (h *host) requestForegroundClose() {
 		return
 	}
 	fg, _, _ := pForeground.Call()
-	raw, ok := foregroundCloseTarget(fg, h.hwnd, h.windows)
+	raw, ok := foregroundCloseTarget(fg, h.hwnd, h.actionWindows())
 	if !ok {
 		h.state.Status = "No verified foreground application window"
 		h.refreshWindows()
