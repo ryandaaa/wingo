@@ -22,17 +22,10 @@ const (
 )
 
 func PlanWorkspaceStep(r WorkspaceRegistry, direction int) (WorkspaceStep, WorkspaceStepState) {
-	if (direction != -1 && direction != 1) || len(r.IDs) == 0 || len(r.IDs) > MaxRegistryWorkspaces {
+	if direction != -1 && direction != 1 {
 		return WorkspaceStep{}, WorkspaceStepUnavailable
 	}
-	seen := make(map[string]bool, len(r.IDs))
-	for _, id := range r.IDs {
-		if id == "" || id == CurrentWorkspace || seen[id] {
-			return WorkspaceStep{}, WorkspaceStepUnavailable
-		}
-		seen[id] = true
-	}
-	cur := slices.Index(r.IDs, r.Current)
+	cur := workspaceOrderIndex(r)
 	if cur < 0 {
 		return WorkspaceStep{}, WorkspaceStepUnavailable
 	}

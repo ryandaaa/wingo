@@ -251,6 +251,7 @@ type host struct {
 	indexQueryDue, indexQueryTimer                       bool
 	emojiTarget                                          emojiTarget
 	workspaceBusy                                        bool
+	workspaceClosePlan                                   model.WorkspaceRegistry
 	jumpBusy                                             bool
 	jumpResults                                          chan jumpResult
 	workspaceResults                                     chan workspaceJobResult

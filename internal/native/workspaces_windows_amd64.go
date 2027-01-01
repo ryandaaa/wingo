@@ -235,6 +235,8 @@ func (h *host) finishWorkspaces() {
 		h.workspaceBusy = false
 		h.state.WorkspaceLoading = false
 		if r.StepResult {
+			h.state.WorkspaceClosing = false
+			h.workspaceClosePlan = model.WorkspaceRegistry{}
 			h.state.WorkspaceStatus = r.MoveStatus
 			if r.StepConfirmed {
 				if h.state.Panel == "Workspaces" {
@@ -283,8 +285,56 @@ func (h *host) requestWorkspaceStep(action string) {
 		h.state.WorkspaceStatus = "Desktop order unavailable; use Task View"
 		return
 	}
-	// Do not act on a stale plan if another user action changed desktops.
-	if fresh, found := readWorkspaceRegistry(); !found || plan.Observe(fresh) != model.WorkspaceStepWaiting {
+	h.requestVerifiedWorkspaceOperation(action, observed, plan.Observe, "Desktop switched")
+}
+
+func (h *host) requestWorkspaceChange(action string) {
+	confirmed := h.workspaceClosePlan
+	if action == "close" {
+		if !h.state.WorkspaceClosing {
+			return
+		}
+		// Consume confirmation even if another operation is underway, so
+		// a stale click after a desktop change cannot remove another one.
+		h.state.WorkspaceClosing = false
+		h.workspaceClosePlan = model.WorkspaceRegistry{}
+	}
+	if h.workspaceBusy || h.hwnd == 0 || h.smoke != nil {
+		return
+	}
+	observed, ok := readWorkspaceRegistry()
+	if !ok {
+		h.state.WorkspaceStatus = "Desktop order unavailable; use Task View"
+		return
+	}
+	if action == "close" && (confirmed.Current == "" || confirmed.Current != observed.Current || !slices.Equal(confirmed.IDs, observed.IDs)) {
+		h.state.WorkspaceStatus = "Desktops changed; confirm the current desktop again"
+		return
+	}
+	plan, status := model.PlanWorkspaceChange(observed, action)
+	if status == model.WorkspaceStepEdge {
+		if action == "close" {
+			h.state.WorkspaceStatus = "Cannot close the only desktop"
+		} else {
+			h.state.WorkspaceStatus = "Desktop limit reached"
+		}
+		return
+	}
+	if status != model.WorkspaceStepWaiting {
+		h.state.WorkspaceStatus = "Desktop order unavailable; use Task View"
+		return
+	}
+	success := "Desktop created"
+	if action == "close" {
+		success = "Desktop closed"
+	}
+	h.requestVerifiedWorkspaceOperation(action, observed, plan.Observe, success)
+}
+
+func (h *host) requestVerifiedWorkspaceOperation(action string, observed model.WorkspaceRegistry, observe func(model.WorkspaceRegistry) model.WorkspaceStepState, success string) {
+	// Exact initial snapshot, not a merely waiting transitional state.
+	// Never send a shortcut against a desktop that changed after planning.
+	if fresh, found := readWorkspaceRegistry(); !found || fresh.Current != observed.Current || !slices.Equal(fresh.IDs, observed.IDs) {
 		h.state.WorkspaceStatus = "Desktops changed; refresh and try again"
 		return
 	}
@@ -299,20 +349,20 @@ func (h *host) requestWorkspaceStep(action string) {
 	h.state.WorkspaceLoading = true
 	hwnd, ch := h.hwnd, h.workspaceResults
 	go func() {
-		// Windows may update registry metadata asynchronously. Observe only;
-		// send exactly one shortcut and never retry it on timeout.
-		result := workspaceJobResult{StepResult: true, MoveStatus: "Desktop switch not confirmed; use Task View"}
+		// Observe only, with a fixed deadline. No retry even if the first
+		// command was not observed; close/create are never duplicated.
+		result := workspaceJobResult{StepResult: true, MoveStatus: "Desktop change not confirmed; use Task View"}
 		deadline := time.Now().Add(1500 * time.Millisecond)
 		for time.Now().Before(deadline) {
 			if live, valid := readWorkspaceRegistry(); valid {
-				switch plan.Observe(live) {
-				case model.WorkspaceStepConfirmed:
+				status := observe(live)
+				if status == model.WorkspaceStepConfirmed {
 					result.StepConfirmed = true
-					result.MoveStatus = "Desktop switched"
-				case model.WorkspaceStepChanged:
-					result.MoveStatus = "Desktops changed; refresh and try again"
+					result.MoveStatus = success
+					break
 				}
-				if result.StepConfirmed || result.MoveStatus == "Desktops changed; refresh and try again" {
+				if status == model.WorkspaceStepChanged {
+					result.MoveStatus = "Desktops changed; refresh and try again"
 					break
 				}
 			}
@@ -384,26 +434,41 @@ func (h *host) workspaceAction(a string) bool {
 		s.Menu = model.ContextMenu{}
 		s.Focus = ""
 		s.WorkspaceClosing = false
+		h.workspaceClosePlan = model.WorkspaceRegistry{}
 		s.WorkspaceStatus = ""
 		h.requestWorkspaces("", "")
 	case "workspace:refresh":
+		s.WorkspaceClosing = false
+		h.workspaceClosePlan = model.WorkspaceRegistry{}
 		s.WorkspaceStatus = ""
 		h.requestWorkspaces("", "")
 	case "workspace:close-ask":
-		s.WorkspaceClosing = true
+		if h.workspaceBusy || h.smoke != nil {
+			return true
+		}
+		s.WorkspaceClosing = false
+		h.workspaceClosePlan = model.WorkspaceRegistry{}
+		// Confirm the specific desktop the user is looking at, not whatever
+		// becomes current by the time they press the confirmation button.
+		if live, ok := readWorkspaceRegistry(); ok && s.Workspaces.RegistryOrdered && s.Workspaces.CurrentDesktop == live.Current && len(live.IDs) > 1 {
+			h.workspaceClosePlan = live
+			s.WorkspaceClosing = true
+		} else {
+			s.WorkspaceStatus = "Refresh desktop order before closing a desktop"
+		}
 	case "workspace:close-cancel":
 		s.WorkspaceClosing = false
+		h.workspaceClosePlan = model.WorkspaceRegistry{}
 	case "workspace:move":
 		if !s.WorkspaceLoading && s.WorkspaceSelected != "" && s.WorkspaceTarget != "" {
 			h.requestWorkspaces(s.WorkspaceSelected, s.WorkspaceTarget)
 		}
 	case "workspace:previous", "workspace:next":
 		h.requestWorkspaceStep(strings.TrimPrefix(a, "workspace:"))
-	case "workspace:new", "workspace:close", "workspace:taskview":
+	case "workspace:new", "workspace:close":
+		h.requestWorkspaceChange(strings.TrimPrefix(a, "workspace:"))
+	case "workspace:taskview":
 		if h.workspaceBusy {
-			return true
-		}
-		if a == "workspace:close" && !s.WorkspaceClosing {
 			return true
 		}
 		if e := desktopShortcut(strings.TrimPrefix(a, "workspace:")); e != nil {
